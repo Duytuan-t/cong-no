@@ -962,7 +962,7 @@ $('tcustBox').addEventListener('click', e => {
   renderThu();
 });
 document.addEventListener('click', e => {
-  if (tOpen && !e.target.closest('#tcustBox')) { tOpen = false; renderTcustBox(); }
+  if (tOpen && e.target.isConnected && !e.target.closest('#tcustBox')) { tOpen = false; renderTcustBox(); }
 });
 
 $('tlist').addEventListener('input', e => {
