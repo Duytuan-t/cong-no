@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Quản Lý Công Nợ Khách Hàng 2027</title>
+<title>Quản Lý Công Nợ Khách Hàng</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
@@ -14,7 +14,7 @@
 [hidden]{display:none!important}
 body{margin:0;overflow-x:hidden;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0px) 12px env(safe-area-inset-bottom,0px)}
 main{max-width:1220px;margin:0 auto;padding:16px 0 48px}
-.topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.topbar{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;margin-bottom:8px}
 .topbar-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 h1{font-size:21px;margin:4px 0 2px;letter-spacing:-.2px}
 h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
@@ -146,7 +146,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
   <!-- Thanh tiêu đề & nút chuyển giao diện Sáng/Tối -->
   <div class="topbar">
     <div>
-      <h1>📒 Quản Lý Công Nợ Khách Hàng 2027</h1>
+      <h1>📒 Quản Lý Công Nợ Khách Hàng</h1>
       <div class="status" id="status">Sẵn sàng. Dữ liệu được lưu tự động trên thiết bị này.</div>
     </div>
     <div class="topbar-right">
@@ -156,7 +156,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
 
   <!-- Thanh Sao lưu & Khôi phục dữ liệu JSON -->
   <div class="backup-bar">
-    <span class="note">💾 <b>Sao lưu & Khôi phục:</b> xuất toàn bộ đơn hàng, phiếu thu và báo cáo tháng ra file <code>.json</code> để chuyển giữa các thiết bị.</span>
     <button type="button" class="ghost small" id="btnBackupJson">⬇️ Sao lưu JSON</button>
     <button type="button" class="ghost small" id="btnRestoreJson">⬆️ Khôi phục JSON</button>
     <input type="file" id="fileRestore" accept=".json,application/json" hidden>
@@ -652,7 +651,7 @@ function makeDriveButton() {
   driveBtn.className = 'small ghost';
   driveBtn.textContent = '☁️ Kết nối Google Drive';
   driveBtn.addEventListener('click', () => connectDrive(false));
-  $('status').insertAdjacentElement('afterend', driveBtn);
+  document.querySelector('.topbar-right').appendChild(driveBtn);
 }
 
 // ----- Khởi động -----
