@@ -140,6 +140,13 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
   .wrap{max-height:60vh}
 }
 
+
+/* Viền màu cho các cột tiền trong Chi tiết đơn hàng */
+#dtable th:nth-child(7), #dtable td:nth-child(7) { border: 2px solid #3b82f6; }
+#dtable th:nth-child(8), #dtable td:nth-child(8) { border: 2px solid #f59e0b; }
+#dtable th:nth-child(9), #dtable td:nth-child(9) { border: 2px solid #10b981; }
+#dtable th:nth-child(10), #dtable td:nth-child(10) { border: 2px solid #8b5cf6; }
+#dtable th:nth-child(11), #dtable td:nth-child(11) { border: 2px solid #ef4444; }
 </style>
 </head>
 <body>
@@ -314,7 +321,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
   <!-- Chốt tháng -->
   <section class="card">
     <h2>🔒 Chốt tháng</h2>
-    <p class="note" style="margin:0 0 10px">Chọn tháng ở ô "Chọn tháng", rồi bấm chốt. Nợ còn lại của tháng đó sẽ chuyển sang tháng sau thành dòng "Nợ cũ", và báo cáo tháng được lưu lại.</p>
     <div class="actions" style="margin-top:0">
       <button type="button" id="btnClose">Chốt tháng đang chọn</button>
       <span id="closeMsg" class="note"></span>
@@ -934,7 +940,7 @@ function renderThu() {
           const so = mapAlloc[r.id] || 0;
           return `<tr>
             <td>${fmtDate(r.ngay)}</td>
-            <td>${esc(r.mh)}<br><span class="note">SL ${num(r.sl)} ${esc(r.dvt)} × ${money(r.dg)} = ${money(thanhTien(r))}</span></td>
+            ${thuItemCell(r)}
             <td class="n">${money(availOf(r))}</td>
             <td class="n ${so > 0 ? 'pos' : ''}">${so > 0 ? money(so) : '—'}</td>
           </tr>`;
@@ -945,13 +951,21 @@ function renderThu() {
     $('tlist').innerHTML = list.length
       ? list.map(r => `<tr>
           <td>${fmtDate(r.ngay)}</td>
-          <td>${esc(r.mh)}<br><span class="note">SL ${num(r.sl)} ${esc(r.dvt)} × ${money(r.dg)} = ${money(thanhTien(r))}</span></td>
+          ${thuItemCell(r)}
           <td class="n">${money(availOf(r))}</td>
           <td class="n"><input type="text" inputmode="numeric" data-rid="${r.id}" value="0" style="width:130px;text-align:right"></td>
         </tr>`).join('')
       : `<tr><td colspan="4" class="empty">${cs.length ? 'Khách đã chọn không còn nợ.' : 'Chọn khách hàng ở trên để xem đơn còn nợ.'}</td></tr>`;
   }
   updateThuSum();
+}
+
+function thuItemCell(r) {
+  if (r.carryFrom) {
+    const og = rows.filter(x => !x.noCu && x.kh === r.kh && x.ngay.startsWith(r.carryFrom) && chuyenOf(x) > 0);
+    if (og.length) return og.map(o => esc(o.mh)).join('<br>');
+  }
+  return esc(r.mh);
 }
 
 function renderTcustBox() {
