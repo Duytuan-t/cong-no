@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Quản Lý Công Nợ Khách Hàng (Bản sửa)</title>
+<title>Quản Lý Công Nợ Khách Hàng</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
@@ -105,7 +105,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--line);background:rgba(127,12
 .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px}
 .modal{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:440px;width:100%;box-shadow:0 20px 40px rgba(0,0,0,.25)}
 .modal h3{margin:0 0 8px;font-size:16px}
-.modal p{margin:0 0 16px;font-size:14px;color:var(--muted);line-height:1.5;white-space:pre-line}
+.modal p{margin:0 0 16px;font-size:14px;color:var(--muted);line-height:1.5}
 .modal .actions{justify-content:flex-end;margin-top:0}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.04;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 200'%3E%3Cg fill='currentColor'%3E%3Cellipse cx='115' cy='105' rx='58' ry='30'/%3E%3Cpath d='M150 95 Q165 60 185 45 L200 30 Q212 26 218 38 L216 50 Q208 58 200 62 Q190 75 178 110 Z'/%3E%3Cpath d='M60 100 Q35 110 40 150 Q50 135 62 125 Z'/%3E%3Crect x='72' y='115' width='10' height='55' rx='4'/%3E%3Crect x='88' y='118' width='10' height='52' rx='4'/%3E%3Crect x='130' y='115' width='10' height='55' rx='4'/%3E%3Crect x='146' y='118' width='10' height='52' rx='4'/%3E%3Cpath d='M196 30 L200 16 L206 30 Z'/%3E%3C/g%3E%3C/svg%3E") center/min(520px,90vw) no-repeat}
 
@@ -139,10 +139,13 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
   th,td{padding:7px 6px}
   .wrap{max-height:60vh}
 }
+
+
 </style>
 </head>
 <body>
 <main>
+  <!-- Thanh tiêu đề & nút chuyển giao diện Sáng/Tối -->
   <div class="topbar">
     <div>
       <h1>📒 Quản Lý Công Nợ Khách Hàng</h1>
@@ -153,6 +156,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
     </div>
   </div>
 
+  <!-- Thanh Sao lưu & Khôi phục dữ liệu JSON -->
   <div class="backup-bar">
     <button type="button" class="ghost small" id="btnBackupJson">⬇️ Sao lưu JSON</button>
     <button type="button" class="ghost small" id="btnRestoreJson">⬆️ Khôi phục JSON</button>
@@ -162,6 +166,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
 
   <div id="notice"></div>
 
+  <!-- Thêm / Sửa đơn hàng -->
   <section class="card">
     <h2 id="formTitle">➕ Thêm đơn hàng</h2>
     <form id="f" novalidate>
@@ -198,11 +203,13 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
     </form>
   </section>
 
+  <!-- Thu tiền khách hàng (hỗ trợ cả Tự động và Chọn từng đơn) -->
   <section class="card" id="thu-anchor">
     <h2>💵 Thu tiền khách hàng</h2>
     <div class="thu-grid">
       <label>Ngày thu <input type="date" id="tngay"></label>
       <label>Khách hàng <div id="tcustBox" class="mpick"></div></label>
+      <select id="tcust" hidden></select>
       <label>Cách phân bổ
         <select id="tmode">
           <option value="auto">Tự động (từ đơn cũ đến đơn mới)</option>
@@ -225,6 +232,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
     <div class="msg" id="tmsg"></div>
   </section>
 
+  <!-- Bộ lọc & KPI -->
   <section class="card">
     <div class="filters">
       <label>Chọn tháng <span class="mpick" data-for="fthang"></span><input type="hidden" id="fthang"></label>
@@ -235,6 +243,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
     <div class="grid" id="stats" style="margin-top:14px"></div>
   </section>
 
+  <!-- Phiếu thu gần đây -->
   <section class="card">
     <h2>🧾 Phiếu thu gần đây</h2>
     <div class="actions" style="margin-top:0">
@@ -252,6 +261,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
     </div>
   </section>
 
+  <!-- Chi tiết đơn hàng -->
   <section class="card" id="printOrders">
     <h2>📋 Chi tiết đơn hàng</h2>
     <div class="actions no-print" style="margin-top:0">
@@ -280,11 +290,13 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
     </div>
   </section>
 
+  <!-- Danh sách khách hàng -->
   <section class="card">
     <h2>👥 Danh sách khách hàng</h2>
     <div class="actions" id="custList" style="margin-top:0"></div>
   </section>
 
+  <!-- Công nợ theo khách hàng -->
   <section class="card">
     <h2>📊 Công nợ theo khách hàng</h2>
     <div class="actions" style="margin-top:0">
@@ -301,6 +313,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
     </div>
   </section>
 
+  <!-- Chốt tháng -->
   <section class="card">
     <h2>🔒 Chốt tháng</h2>
     <div class="actions" style="margin-top:0">
@@ -317,6 +330,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
   </section>
 </main>
 
+<!-- Modal xác nhận an toàn (không dùng alert/confirm) -->
 <div class="modal-backdrop" id="confirmModal" hidden>
   <div class="modal">
     <h3 id="modalTitle">Xác nhận</h3>
@@ -329,7 +343,8 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
 </div>
 
 <script>
-const KEY = 'cong-no-khach-hang-v2';
+// ----- Hằng số & Tiện ích -----
+const KEY = 'cong-no-khach-hang-v1';
 const REP_KEY = KEY + '-reports';
 const REC_KEY = KEY + '-receipts';
 const THEME_KEY = KEY + '-theme';
@@ -343,20 +358,20 @@ const fmtDate = s => s ? s.split('-').reverse().join('/') : '';
 const parseVal = s => parseInt(String(s).replace(/\D/g, ''), 10) || 0;
 const parseMoney = id => parseVal($(id).value);
 const fmtMoney = n => n ? Math.round(n).toLocaleString('vi-VN') : '0';
-
-const isCarryRow = r => Boolean(r && r.carryFrom);
-const thanhTien = r => isCarryRow(r) ? 0 : (Number(r.sl) || 0) * (Number(r.dg) || 0);
+const thanhTien = r => (Number(r.sl) || 0) * (Number(r.dg) || 0);
 const loiNhuan = r => thanhTien(r) - (Number(r.cpgc) || 0);
-const dathuOf = r => Number(r.dathu) || 0;
-const noCuOf = r => Number(r.noCu) || 0;
-const chuyenOf = r => Number(r.chuyen) || 0;
+const dathuOf = r => r.dathu || 0;
+const noCuOf = r => r.noCu || 0;
+const chuyenOf = r => r.chuyen || 0;
 const conNo = r => thanhTien(r) + noCuOf(r) - dathuOf(r) - chuyenOf(r);
 const sum = (arr, f) => arr.reduce((s, r) => s + f(r), 0);
+const strip = r => { const { id, ...d } = r; return d; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const fmtMonth = m => m ? m.slice(5) + '/' + m.slice(0, 4) : '';
 const nextMonth = m => { let [y, mo] = m.split('-').map(Number); mo++; if (mo > 12) { mo = 1; y++; } return y + '-' + String(mo).padStart(2, '0'); };
 const lastDay = m => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo, 0).getDate(); return m + '-' + String(d).padStart(2, '0'); };
 
+// ----- Trạng thái ứng dụng -----
 let rows = [];
 let receipts = [];
 let reports = [];
@@ -375,11 +390,14 @@ let dirtyFrom = null;
 let syncTimer = null;
 let selCusts = new Set();
 let editingRowId = null;
+let coll = null;
+let migrated = false;
 let modalCallback = null;
 
-function openConfirm(title, bodyText, okLabel, onOk) {
+// ----- Quản lý Modal xác nhận -----
+function openConfirm(title, body, okLabel, onOk) {
   $('modalTitle').textContent = title;
-  $('modalBody').textContent = bodyText;
+  $('modalBody').innerHTML = body;
   $('modalOk').textContent = okLabel || 'Xác nhận';
   modalCallback = onOk;
   $('confirmModal').hidden = false;
@@ -398,6 +416,7 @@ $('confirmModal').addEventListener('click', e => {
   if (e.target === $('confirmModal')) closeConfirm();
 });
 
+// ----- Giao diện Sáng / Tối (Dark Mode) -----
 function applyTheme(t) {
   if (t === 'dark' || t === 'light') {
     document.documentElement.setAttribute('data-theme', t);
@@ -421,9 +440,11 @@ try {
 } catch (e) {}
 $('btnTheme').addEventListener('click', toggleTheme);
 
+// ----- Lưu trữ dữ liệu: localStorage + đồng bộ Google Drive tự động -----
+// BƯỚC QUAN TRỌNG: thay chuỗi bên dưới bằng Client ID lấy từ Google Cloud Console
 const GOOGLE_CLIENT_ID = '1012151467208-8ejn4qtef0f53rh0ij3isl0b0n7b85ce.apps.googleusercontent.com';
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
-const DRIVE_FILE_NAME = 'cong-no-v2-data.json';
+const DRIVE_FILE_NAME = 'cong-no-2027-data.json';
 const SAVED_AT_KEY = KEY + '-savedAt';
 const DRIVE_FILE_KEY = KEY + '-driveFileId';
 const DRIVE_FLAG_KEY = KEY + '-driveConnected';
@@ -435,7 +456,7 @@ let savedAt = Number(localStorage.getItem(SAVED_AT_KEY)) || 0;
 let syncReady = false, pendingPush = false, pushing = false, pushTimer = null;
 let driveBtn = null;
 
-function configured() { return Boolean(GOOGLE_CLIENT_ID) && !GOOGLE_CLIENT_ID.startsWith('DAN_CLIENT_ID'); }
+function configured() { return !GOOGLE_CLIENT_ID.startsWith('DAN_CLIENT_ID'); }
 function readLocal(key) { try { return JSON.parse(localStorage.getItem(key)) || []; } catch (e) { return []; } }
 function writeLocal(key, data) { try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {} }
 function setStatus(t) { $('status').textContent = t; }
@@ -447,55 +468,33 @@ function saveAllLocal() {
   scheduleSync();
 }
 
-function normalizeState() {
-  rows = (Array.isArray(rows) ? rows : []).map(r => ({
-    ...r,
-    sl: Number(r.sl) || 0,
-    dg: Number(r.dg) || 0,
-    cpgc: Number(r.cpgc) || 0,
-    dathu: Number(r.dathu) || 0,
-    noCu: Number(r.noCu) || 0,
-    chuyen: Number(r.chuyen) || 0,
-    phanBo: undefined
-  }));
-  receipts = (Array.isArray(receipts) ? receipts : []).map(rec => ({
-    ...rec,
-    phanBo: Array.isArray(rec.phanBo) ? rec.phanBo.map(p => ({ rid: p.rid, so: Number(p.so) || 0 })) : [],
-    tong: Number(rec.tong) || 0
-  }));
-  reports = Array.isArray(reports) ? reports : [];
-}
-
 function applyRemote(data) {
   rows = data.rows || []; receipts = data.receipts || []; reports = data.reports || [];
-  normalizeState();
   writeLocal(KEY, rows); writeLocal(REC_KEY, receipts); writeLocal(REP_KEY, reports);
-  savedAt = Number(data.updatedAt) || Date.now();
+  savedAt = data.updatedAt;
   try { localStorage.setItem(SAVED_AT_KEY, String(savedAt)); } catch (e) {}
 }
 
-function persist(r) { if (!inSync && r && r.ngay) markDirty(r.ngay); saveAllLocal(); }
-function removeRowDb(ngay) { if (!inSync && ngay) markDirty(ngay); saveAllLocal(); }
-function persistReceipt(rec) { if (!inSync && rec) markDirtyRec(rec); saveAllLocal(); }
-function removeReceiptDb(rec) { if (rec) markDirtyRec(rec); saveAllLocal(); }
-function persistReport() { saveAllLocal(); }
-function removeReportDb() { saveAllLocal(); }
+async function persist(r) { if (!inSync && r.ngay) markDirty(r.ngay); saveAllLocal(); }
+async function removeRowDb(id, ngay) { if (!inSync && ngay) markDirty(ngay); saveAllLocal(); }
+async function persistReceipt(rec) { if (!inSync) markDirtyRec(rec); saveAllLocal(); }
+async function removeReceiptDb() { saveAllLocal(); }
+async function persistReport() { saveAllLocal(); }
+async function removeReportDb() { saveAllLocal(); }
 
+// Chuyển dữ liệu thanh toán cũ (nếu có) thành phiếu thu
 function runMigration() {
-  let changed = false;
   rows.forEach(r => {
     if (dathuOf(r) > 0 && !r.mig) {
       r.mig = true;
-      changed = true;
-      const recId = 'mig-' + r.id;
-      if (!receipts.some(x => x.id === recId)) {
-        receipts.push({ id: recId, kind: 'receipt', ngay: r.ngaytt || r.ngay, kh: r.kh, tong: dathuOf(r), phanBo: [{ rid: r.id, so: dathuOf(r) }], legacy: true });
-      }
+      const rec = { id: 'mig-' + r.id, kind: 'receipt', ngay: r.ngaytt || r.ngay, kh: r.kh, tong: dathuOf(r), phanBo: [{ rid: r.id, so: dathuOf(r) }], legacy: true };
+      if (!receipts.some(x => x.id === rec.id)) { receipts.push(rec); persistReceipt(rec); }
+      persist(r);
     }
   });
-  if (changed) saveAllLocal();
 }
 
+// ----- Google Drive -----
 function scheduleSync() {
   pendingPush = true;
   if (!syncReady) {
@@ -609,7 +608,7 @@ async function pushToDrive() {
   pushing = true;
   const snapshot = savedAt;
   try {
-    const payload = JSON.stringify({ version: 4, updatedAt: snapshot, rows, receipts, reports });
+    const payload = JSON.stringify({ version: 3, updatedAt: snapshot, rows, receipts, reports });
     await uploadToDrive(payload);
     pendingPush = savedAt !== snapshot;
     setStatus('Đã đồng bộ lên Google Drive lúc ' + new Date().toLocaleTimeString('vi-VN') + '.');
@@ -623,7 +622,7 @@ async function pushToDrive() {
 
 async function startSync() {
   const remote = await downloadFromDrive();
-  const applied = !!(remote && Number(remote.updatedAt) > savedAt);
+  const applied = !!(remote && remote.updatedAt > savedAt);
   if (applied) applyRemote(remote);
   syncReady = true;
   localStorage.setItem(DRIVE_FLAG_KEY, '1');
@@ -654,11 +653,11 @@ async function pullFromDrive() {
   if (!syncReady || pendingPush || pushing) return;
   try {
     const remote = await downloadFromDrive();
-    if (remote && Number(remote.updatedAt) > savedAt) {
+    if (remote && remote.updatedAt > savedAt) {
       applyRemote(remote); render();
       setStatus('Đã cập nhật dữ liệu mới nhất từ Google Drive.');
     }
-  } catch (e) {}
+  } catch (e) { /* sẽ thử lại lần sau */ }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pullFromDrive(); });
 
@@ -671,32 +670,34 @@ function makeDriveButton() {
   document.querySelector('.topbar-right').appendChild(driveBtn);
 }
 
+// ----- Khởi động -----
 rows = readLocal(KEY); receipts = readLocal(REC_KEY); reports = readLocal(REP_KEY);
-normalizeState();
 makeDriveButton();
-runMigration();
 render();
 if (!configured()) {
+  runMigration(); render();
   setStatus('Dữ liệu đang lưu trên máy này. Cần dán Client ID để bật đồng bộ Google Drive.');
 } else {
   waitForGoogle(() => {
     initTokenClient();
     if (localStorage.getItem(DRIVE_FLAG_KEY)) connectDrive(true);
     else {
+      runMigration(); render();
       setStatus('Dữ liệu đang lưu trên máy này. Bấm "Kết nối Google Drive" để đồng bộ.');
     }
   });
 }
 
+// ----- Sao lưu & Khôi phục JSON -----
 $('btnBackupJson').addEventListener('click', () => {
   const msg = $('backupMsg');
   try {
-    const payload = { version: 4, exportedAt: new Date().toISOString(), updatedAt: savedAt || Date.now(), rows, receipts, reports };
+    const payload = { version: 2, exportedAt: new Date().toISOString(), rows, receipts, reports };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `sao-luu-cong-no-v2-${today()}.json`;
+    a.download = `sao-luu-cong-no-${today()}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -726,14 +727,12 @@ $('fileRestore').addEventListener('change', e => {
       const repCount = Array.isArray(data.reports) ? data.reports.length : 0;
       openConfirm(
         'Khôi phục dữ liệu từ file JSON',
-        `File chứa ${rCount} đơn hàng, ${pCount} phiếu thu và ${repCount} báo cáo chốt tháng. Dữ liệu hiện tại trên thiết bị sẽ được thay thế bằng dữ liệu trong file này.`,
+        `File chứa <b>${rCount}</b> đơn hàng, <b>${pCount}</b> phiếu thu và <b>${repCount}</b> báo cáo chốt tháng. Dữ liệu hiện tại trên thiết bị sẽ được thay thế bằng dữ liệu trong file này.`,
         'Khôi phục ngay',
         () => {
           rows = data.rows;
           receipts = Array.isArray(data.receipts) ? data.receipts : [];
           reports = Array.isArray(data.reports) ? data.reports : [];
-          normalizeState();
-          runMigration();
           saveAllLocal();
           render();
           $('backupMsg').textContent = `Đã khôi phục ${rCount} đơn, ${pCount} phiếu thu!`;
@@ -747,6 +746,7 @@ $('fileRestore').addEventListener('change', e => {
   reader.readAsText(file, 'utf-8');
 });
 
+// ----- Form Thêm / Sửa đơn hàng -----
 function readForm() {
   return {
     ngay: $('ngay').value, kh: $('kh').value.trim(), mh: $('mh').value.trim(), dvt: $('dvt').value.trim(),
@@ -815,24 +815,30 @@ $('f').addEventListener('submit', e => {
 
 $('btnCancel').addEventListener('click', resetForm);
 
+// ----- Xóa đơn hàng an toàn (tự động gỡ phân bổ khỏi phiếu thu liên quan) -----
 function executeDeleteOrder(id) {
   const delRow = rows.find(r => r.id === id);
   if (!delRow) return;
 
+  // Cập nhật các phiếu thu có chứa đơn hàng này
   const affectedReceipts = receipts.filter(rec => rec.phanBo.some(p => p.rid === id));
   affectedReceipts.forEach(rec => {
     rec.phanBo = rec.phanBo.filter(p => p.rid !== id);
     rec.tong = sum(rec.phanBo, p => p.so);
     if (rec.tong <= 0 || rec.phanBo.length === 0) {
       receipts = receipts.filter(x => x.id !== rec.id);
+      removeReceiptDb(rec.id);
+    } else {
+      persistReceipt(rec);
     }
   });
 
   rows = rows.filter(r => r.id !== id);
   pendingDel = null;
   if (editingRowId === id) resetForm();
-  removeRowDb(delRow.ngay);
+  saveAllLocal();
   render();
+  removeRowDb(id, delRow.ngay);
 }
 
 $('tbody').addEventListener('click', e => {
@@ -850,7 +856,7 @@ $('tbody').addEventListener('click', e => {
     if (dathuOf(r) > 0 || relatedRecs.length > 0) {
       openConfirm(
         '⚠️ Đơn hàng đang có phiếu thu liên quan',
-        `Đơn hàng "${r.mh}" (${fmtDate(r.ngay)}) của ${r.kh} đã có ${relatedRecs.length} phiếu thu (đã thu ${money(dathuOf(r))}).\n\nKhi xóa, hệ thống sẽ tự động gỡ đơn này khỏi các phiếu thu liên quan (và xóa phiếu thu nếu tổng tiền về 0) để không bị lệch công nợ.`,
+        `Đơn hàng <b>${esc(r.mh)}</b> (${fmtDate(r.ngay)}) của <b>${esc(r.kh)}</b> đã có <b>${relatedRecs.length}</b> phiếu thu (đã thu <b>${money(dathuOf(r))}</b>).<br><br>Khi xóa, hệ thống sẽ tự động gỡ đơn này khỏi các phiếu thu liên quan (và xóa phiếu thu nếu tổng tiền về 0) để không bị lệch công nợ.`,
         'Vẫn xóa đơn hàng',
         () => executeDeleteOrder(id)
       );
@@ -865,6 +871,7 @@ $('tbody').addEventListener('click', e => {
   }
 });
 
+// ----- Thu tiền (hỗ trợ cả Tự động & Chọn từng đơn) -----
 function unpaidOf(kh) {
   return rows.filter(r => r.kh === kh && availOf(r) > 0)
     .sort((a, b) => a.ngay.localeCompare(b.ngay) || a.id.localeCompare(b.id));
@@ -950,7 +957,7 @@ function renderThu() {
 
 function thuItemCell(r) {
   if (r.carryFrom) {
-    const og = rows.filter(x => !x.carryFrom && x.kh === r.kh && x.ngay.startsWith(r.carryFrom) && chuyenOf(x) > 0);
+    const og = rows.filter(x => !x.noCu && x.kh === r.kh && x.ngay.startsWith(r.carryFrom) && chuyenOf(x) > 0);
     if (og.length) return og.map(o => esc(o.mh)).join('<br>');
   }
   return esc(r.mh);
@@ -988,15 +995,16 @@ $('tlist').addEventListener('input', e => {
   updateThuSum();
 });
 $('tamt').addEventListener('input', () => { $('tamt').value = fmtMoney(parseMoney('tamt')); renderThu(); });
+$('tcust').addEventListener('change', renderThu);
 $('tmode').addEventListener('change', renderThu);
 
-function saveReceipt(rec) {
+async function saveReceipt(rec) {
   rec.phanBo.forEach(p => {
     const r = rows.find(x => x.id === p.rid);
-    if (r) { r.dathu = dathuOf(r) + p.so; if (r.ngay) markDirty(r.ngay); }
+    if (r) { r.dathu = dathuOf(r) + p.so; persist(r); }
   });
   receipts.push(rec);
-  persistReceipt(rec);
+  await persistReceipt(rec);
 }
 
 $('btnReceipt').addEventListener('click', () => {
@@ -1014,7 +1022,7 @@ $('btnReceipt').addEventListener('click', () => {
   if (editingRec) {
     Object.entries(editingRec.allocs).forEach(([rid, so]) => {
       const r = rows.find(x => x.id === rid);
-      if (r) { r.dathu = Math.max(0, dathuOf(r) - so); if (r.ngay) markDirty(r.ngay); }
+      if (r) { r.dathu = Math.max(0, dathuOf(r) - so); persist(r); }
     });
     receipts = receipts.filter(x => x.id !== editingRec.id);
   }
@@ -1046,13 +1054,13 @@ $('recBody').addEventListener('click', e => {
   if (rec) {
     rec.phanBo.forEach(p => {
       const r = rows.find(x => x.id === p.rid);
-      if (r) { r.dathu = Math.max(0, dathuOf(r) - p.so); if (r.ngay) markDirty(r.ngay); }
+      if (r) { r.dathu = Math.max(0, dathuOf(r) - p.so); persist(r); }
     });
   }
   receipts = receipts.filter(x => x.id !== id);
   pendingRecDel = null;
-  if (editingRec && editingRec.id === id) resetRecForm();
-  removeReceiptDb(rec);
+  if (rec) markDirtyRec(rec);
+  removeReceiptDb(id);
   render();
 });
 
@@ -1094,6 +1102,7 @@ $('btnRecCancel').addEventListener('click', () => {
   $('tmsg').textContent = '';
 });
 
+// ----- Tự đồng bộ lại các tháng đã chốt khi sửa -----
 function markDirty(ngay) {
   const m = ngay.slice(0, 7);
   if (!dirtyFrom || m < dirtyFrom) dirtyFrom = m;
@@ -1101,8 +1110,8 @@ function markDirty(ngay) {
   syncTimer = setTimeout(runSync, 400);
 }
 function markDirtyRec(rec) {
-  if (rec && rec.ngay) markDirty(rec.ngay);
-  (rec && rec.phanBo ? rec.phanBo : []).forEach(p => { const r = rows.find(x => x.id === p.rid); if (r && r.ngay) markDirty(r.ngay); });
+  markDirty(rec.ngay);
+  rec.phanBo.forEach(p => { const r = rows.find(x => x.id === p.rid); if (r) markDirty(r.ngay); });
 }
 function runSync() {
   if (!dirtyFrom) return;
@@ -1111,14 +1120,14 @@ function runSync() {
   inSync = true;
   try {
     reports.map(x => x.thang).filter(t => t >= m0).sort().forEach(t => {
-      if (!rows.some(r => !r.carryFrom && r.ngay.startsWith(t))) return;
-      reopenMonth(t);
-      closeMonth(t, true);
+      if (!rows.some(r => r.ngay.startsWith(t))) return;
+      if (reopenMonth(t)) return;
+      closeMonth(t);
     });
-    saveAllLocal();
   } finally { inSync = false; }
 }
 
+// ----- Gợi ý tự động -----
 function attachSug(inputId, boxId, getList) {
   const show = () => {
     const q = $(inputId).value.trim().toLowerCase();
@@ -1161,6 +1170,7 @@ $('sug').addEventListener('mousedown', e => {
   $('sug').hidden = true;
 });
 
+// ----- Vật tư mua vào -----
 const vtTotal = list => Math.round(sum(list, x => x.sl * x.dg));
 function renderVt() {
   const body = vtDraft.length
@@ -1206,6 +1216,7 @@ $('vtTable').addEventListener('click', e => {
   renderVt();
 });
 
+// ----- Bộ lọc, Tìm kiếm nhanh & Chốt tháng -----
 $('fthang').addEventListener('input', () => {
   const m = $('fthang').value;
   setMonth('fthang', m);
@@ -1225,10 +1236,10 @@ $('custList').addEventListener('click', e => {
   render();
 });
 
-function closeMonth(m, force = false) {
+function closeMonth(m) {
   const msg = $('closeMsg');
-  if (!force && reports.some(x => x.thang === m)) { msg.textContent = `Tháng ${fmtMonth(m)} đã được chốt trước đó. Bấm "Cập nhật" ở bảng bên dưới để chốt lại.`; return; }
-  const inM = rows.filter(r => !r.carryFrom && r.ngay.startsWith(m));
+  if (reports.some(x => x.thang === m)) { msg.textContent = `Tháng ${fmtMonth(m)} đã được chốt trước đó. Bấm "Cập nhật" ở bảng bên dưới để chốt lại.`; return; }
+  const inM = rows.filter(r => r.ngay.startsWith(m));
   if (!inM.length) { msg.textContent = `Tháng ${fmtMonth(m)} chưa có đơn hàng nào.`; return; }
 
   const report = {
@@ -1237,24 +1248,28 @@ function closeMonth(m, force = false) {
     daThu: sum(inM, dathuOf), noChuyen: sum(inM, conNo), chotLuc: new Date().toISOString()
   };
 
+  const changed = [];
   const byKh = {};
   inM.forEach(r => {
     const c = conNo(r);
     if (c !== 0) {
       r.chuyen = chuyenOf(r) + c;
       byKh[r.kh] = (byKh[r.kh] || 0) + c;
+      changed.push(r);
     }
   });
   const first = nextMonth(m) + '-01';
   Object.entries(byKh).forEach(([kh, v]) => {
     if (v === 0) return;
-    rows.push({ id: newId(), ngay: first, kh, mh: 'Nợ cũ tháng ' + fmtMonth(m), dvt: '', sl: 0, dg: 0, cpgc: 0, ngaytt: '', dathu: 0, noCu: v, chuyen: 0, carryFrom: m });
+    const carry = { id: newId(), ngay: first, kh, mh: 'Nợ cũ tháng ' + fmtMonth(m), dvt: '', sl: 0, dg: 0, cpgc: 0, ngaytt: '', dathu: 0, noCu: v, chuyen: 0, carryFrom: m };
+    rows.push(carry);
+    changed.push(carry);
   });
-  reports = reports.filter(x => x.thang !== m);
   reports.push(report);
 
-  saveAllLocal();
   render();
+  changed.forEach(r => persist(r));
+  persistReport(report);
   msg.textContent = `Đã chốt tháng ${fmtMonth(m)}. Nợ còn lại ${money(report.noChuyen)} đã chuyển sang tháng ${fmtMonth(nextMonth(m))}.`;
 }
 
@@ -1270,9 +1285,9 @@ function carriesOf(m) {
 
 function reopenMonth(m) {
   const carries = carriesOf(m);
-  rows.forEach(r => { if (!r.carryFrom && r.ngay.startsWith(m) && chuyenOf(r) > 0) { r.chuyen = 0; } });
+  rows.forEach(r => { if (r.ngay.startsWith(m) && chuyenOf(r) > 0) { r.chuyen = 0; persist(r); } });
   carries.forEach(c => {
-    const origins = rows.filter(r => !r.carryFrom && r.ngay.startsWith(m) && r.kh === c.kh && conNo(r) > 0)
+    const origins = rows.filter(r => r.ngay.startsWith(m) && r.kh === c.kh && conNo(r) > 0)
       .sort((a, b) => a.ngay.localeCompare(b.ngay) || a.id.localeCompare(b.id));
     receipts.forEach(rec => {
       const parts = rec.phanBo.filter(p => p.rid === c.id);
@@ -1286,13 +1301,16 @@ function reopenMonth(m) {
         const ex = rec.phanBo.find(p => p.rid === r.id);
         if (ex) ex.so += so; else rec.phanBo.push({ rid: r.id, so });
         r.dathu = dathuOf(r) + so;
+        persist(r);
       });
       rec.tong = sum(rec.phanBo, p => p.so);
+      persistReceipt(rec);
     });
   });
 
   const removeIds = new Set(carries.map(c => c.id));
   rows = rows.filter(r => !removeIds.has(r.id));
+  carries.forEach(c => removeRowDb(c.id));
   reports = reports.filter(x => x.thang !== m);
   return null;
 }
@@ -1309,13 +1327,14 @@ $('reportBody').addEventListener('click', e => {
   }
   pendingRep = null;
   if (act === 'upd') {
-    if (!rows.some(r => !r.carryFrom && r.ngay.startsWith(m))) { $('closeMsg').textContent = 'Tháng này không còn đơn hàng nên không thể cập nhật.'; render(); return; }
-    reopenMonth(m);
-    closeMonth(m, true);
+    if (!rows.some(r => r.ngay.startsWith(m))) { $('closeMsg').textContent = 'Tháng này không còn đơn hàng nên không thể cập nhật.'; render(); return; }
+    const err = reopenMonth(m);
+    if (err) { $('closeMsg').textContent = err; render(); return; }
+    closeMonth(m);
   } else {
-    reopenMonth(m);
-    removeReportDb();
-    $('closeMsg').textContent = `Đã hủy chốt tháng ${fmtMonth(m)}.`;
+    const err = reopenMonth(m);
+    if (!err) removeReportDb('report-' + m);
+    $('closeMsg').textContent = err || `Đã hủy chốt tháng ${fmtMonth(m)}.`;
     render();
   }
 });
@@ -1325,13 +1344,14 @@ $('btnAllMonth').addEventListener('click', () => { setMonth('fthang', ''); $('ft
 $('rthang').addEventListener('input', render);
 $('btnRecAll').addEventListener('click', () => { setMonth('rthang', ''); render(); });
 
+// ----- Lọc danh sách đơn hàng hiện tại (bao gồm Tìm kiếm nhanh) -----
 function getFilteredOrders() {
   const cust = $('fcust').value;
   const from = $('ffrom').value;
   const to = $('fto').value;
   const q = ($('searchInput').value || '').trim().toLowerCase();
   return rows
-    .filter(r => !r.carryFrom && (!cust || r.kh === cust) && (selCusts.size === 0 || selCusts.has(r.kh)) && (!from || r.ngay >= from) && (!to || r.ngay <= to))
+    .filter(r => (!cust || r.kh === cust) && (selCusts.size === 0 || selCusts.has(r.kh)) && (!from || r.ngay >= from) && (!to || r.ngay <= to))
     .filter(r => {
       if (!q) return true;
       const hay = [
@@ -1344,6 +1364,7 @@ function getFilteredOrders() {
     .sort((a, b) => a.ngay.localeCompare(b.ngay));
 }
 
+// ----- Xuất Excel trực tiếp trên trình duyệt (SheetJS) -----
 function exportExcel() {
   const msg = $('exportMsg');
   msg.textContent = '';
@@ -1422,25 +1443,14 @@ $('btnPdf').addEventListener('click', () => {
   document.body.appendChild(frame);
   const doc = frame.contentDocument;
   doc.open(); doc.write(html); doc.close();
-  frame.onload = () => {
+  setTimeout(() => {
     try { frame.contentWindow.focus(); frame.contentWindow.print(); }
     catch (e) { setStatus('Không mở được hộp thoại in: ' + e.message); }
     setTimeout(() => frame.remove(), 2000);
-  };
-  setTimeout(() => {
-    if (frame.isConnected) {
-      try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch (e) {}
-      setTimeout(() => frame.remove(), 2000);
-    }
-  }, 600);
+  }, 300);
 });
 
-function debtUntil(kh, endDate) {
-  const orderDebt = sum(rows.filter(r => !r.carryFrom && r.kh === kh && r.ngay <= endDate), thanhTien);
-  const paid = sum(receipts.filter(x => x.kh === kh && x.ngay <= endDate), x => x.tong);
-  return orderDebt - paid;
-}
-
+// ----- Hiển thị thông báo cuối tháng -----
 function renderNotice() {
   const now = new Date();
   const last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
@@ -1449,7 +1459,7 @@ function renderNotice() {
   const ym = today().slice(0, 7);
   const end = ym + '-' + String(last).padStart(2, '0');
   const debtors = [...new Set(rows.map(r => r.kh))]
-    .map(kh => ({ kh, no: debtUntil(kh, end) }))
+    .map(kh => ({ kh, no: sum(rows.filter(r => r.kh === kh && r.ngay <= end), thanhTien) - sum(receipts.filter(x => x.kh === kh && x.ngay <= end), x => x.tong) }))
     .filter(d => d.no > 0)
     .sort((a, b) => b.no - a.no);
   if (!debtors.length) { $('notice').innerHTML = ''; return; }
@@ -1460,6 +1470,7 @@ $('notice').addEventListener('click', e => {
   if (e.target.closest('[data-nhide]')) { noticeHidden = true; $('notice').innerHTML = ''; }
 });
 
+// ----- Hàm Render chính -----
 function render() {
   renderNotice();
   const custs = [...new Set(rows.map(r => r.kh))].sort((a, b) => a.localeCompare(b, 'vi'));
@@ -1470,6 +1481,9 @@ function render() {
   $('fcust').value = custs.includes(curCust) ? curCust : '';
   $('dcust').innerHTML = '<option value="">Tất cả khách hàng</option>' + custs.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
   $('dcust').value = $('fcust').value;
+  const curT = $('tcust').value;
+  $('tcust').innerHTML = custs.length ? custs.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') : '<option value="">Chưa có khách hàng</option>';
+  $('tcust').value = custs.includes(curT) ? curT : (custs[0] || '');
   renderTcustBox();
   $('custList').innerHTML = custs.length ? `<button type="button" class="chip ${selCusts.size === 0 ? 'on' : ''}" data-kh="">Tất cả</button>` + custs.map(c => `<button type="button" class="chip ${selCusts.has(c) ? 'on' : ''}" data-kh="${esc(c)}">${esc(c)}</button>`).join('') : '<span style="color:var(--muted)">Chưa có khách hàng.</span>';
 
@@ -1525,12 +1539,12 @@ function render() {
   const cc = $('fcust').value;
   if (cc) {
     const endDate = $('fto').value || '9999-12-31';
-    const closingCc = Math.max(0, debtUntil(cc, endDate));
+    const closingCc = Math.max(0, sum(rows.filter(r => r.kh === cc && r.ngay <= endDate), thanhTien) - sum(receipts.filter(x => x.kh === cc && x.ngay <= endDate), x => x.tong));
     $('custClose').innerHTML = `Nợ cuối kỳ của <b>${esc(cc)}</b> (đến ${$('fto').value ? fmtDate($('fto').value) : 'hiện tại'}): <b class="${closingCc > 0 ? 'neg' : 'pos'}">${money(closingCc)}</b>`;
   } else {
     const endAll = $('fto').value || '9999-12-31';
     const debtors = [...new Set(rows.map(r => r.kh))]
-      .map(kh => ({ kh, no: debtUntil(kh, endAll) }))
+      .map(kh => ({ kh, no: sum(rows.filter(r => r.kh === kh && r.ngay <= endAll), thanhTien) - sum(receipts.filter(x => x.kh === kh && x.ngay <= endAll), x => x.tong) }))
       .filter(d => d.no > 0)
       .sort((a, b) => b.no - a.no);
     $('custClose').innerHTML = debtors.length
@@ -1582,14 +1596,14 @@ function render() {
   renderThu();
 }
 
+// ----- Bộ chọn Tháng / Năm -----
 $('ngay').value = today();
 $('ngayThu').value = today();
 $('tngay').value = today();
 
 function buildMonthPickers() {
-  const curYear = new Date().getFullYear();
   const years = [];
-  for (let y = curYear - 2; y <= curYear + 5; y++) years.push(y);
+  for (let y = 2024; y <= 2030; y++) years.push(y);
   document.querySelectorAll('.mpick').forEach(box => {
     const id = box.dataset.for;
     if (!id) return;
@@ -1618,6 +1632,7 @@ setMonth('fthang', today().slice(0, 7));
 $('ffrom').value = today().slice(0, 7) + '-01';
 $('fto').value = lastDay(today().slice(0, 7));
 
+// ----- Bảng Công nợ theo khách hàng -----
 function renderDebt() {
   const m = $('dthang').value;
   const start = m ? m + '-01' : '';
@@ -1626,7 +1641,7 @@ function renderDebt() {
   const inM = x => x.ngay >= start && x.ngay <= end;
   const custs = [...new Set([...rows.map(r => r.kh), ...receipts.map(r => r.kh)])].sort((a, b) => a.localeCompare(b, 'vi'));
   const data = custs.map(kh => {
-    const R = rows.filter(r => !r.carryFrom && r.kh === kh);
+    const R = rows.filter(r => r.kh === kh);
     const P = receipts.filter(r => r.kh === kh);
     const opening = sum(R.filter(before), thanhTien) - sum(P.filter(before), x => x.tong);
     const phat = sum(R.filter(inM), thanhTien);
