@@ -141,12 +141,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
 }
 
 
-/* Viền màu cho các cột tiền trong Chi tiết đơn hàng */
-#dtable th:nth-child(7), #dtable td:nth-child(7) { border: 2px solid #3b82f6; }
-#dtable th:nth-child(8), #dtable td:nth-child(8) { border: 2px solid #f59e0b; }
-#dtable th:nth-child(9), #dtable td:nth-child(9) { border: 2px solid #10b981; }
-#dtable th:nth-child(10), #dtable td:nth-child(10) { border: 2px solid #8b5cf6; }
-#dtable th:nth-child(11), #dtable td:nth-child(11) { border: 2px solid #ef4444; }
 </style>
 </head>
 <body>
@@ -262,6 +256,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
       <table>
         <thead><tr><th>Ngày thu</th><th>Khách hàng</th><th class="n">Số tiền</th><th>Thu cho đơn</th><th></th></tr></thead>
         <tbody id="recBody"></tbody>
+        <tfoot id="recFoot"></tfoot>
       </table>
     </div>
   </section>
@@ -1575,6 +1570,10 @@ function render() {
         </tr>`;
       }).join('')
     : '<tr><td colspan="5" class="empty">Chưa có phiếu thu nào.</td></tr>';
+  const recAll = receipts.filter(x => x.ngay >= rFrom && x.ngay <= rTo);
+  $('recFoot').innerHTML = recAll.length
+    ? `<tr><td colspan="2"><b>Tổng thu (${recAll.length} phiếu)</b></td><td class="n"><b>${money(sum(recAll, x => x.tong))}</b></td><td colspan="2"></td></tr>`
+    : '';
 
   renderDebt();
 
