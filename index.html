@@ -254,7 +254,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
     </div>
     <div class="wrap">
       <table>
-        <thead><tr><th>Ngày thu</th><th>Khách hàng</th><th class="n">Số tiền</th><th>Thu cho đơn</th><th></th></tr></thead>
+        <thead><tr><th>Ngày thu</th><th>Khách hàng</th><th>Thu cho đơn</th><th class="n">Số tiền</th><th></th></tr></thead>
         <tbody id="recBody"></tbody>
         <tfoot id="recFoot"></tfoot>
       </table>
@@ -1564,15 +1564,15 @@ function render() {
         return `<tr>
           <td>${fmtDate(x.ngay)}</td>
           <td>${esc(x.kh)}</td>
-          <td class="n">${money(x.tong)}</td>
           <td style="white-space:normal">${chiTiet}</td>
+          <td class="n">${money(x.tong)}</td>
           <td><button type="button" class="small ghost" data-recedit="${x.id}">Sửa</button> <button type="button" class="small danger" data-rec="${x.id}">${pendingRecDel === x.id ? 'Bấm lại để xóa' : 'Xóa'}</button>${pendingRecDel === x.id ? ' <button type="button" class="small ghost" data-reccancel="1">Hủy</button>' : ''}</td>
         </tr>`;
       }).join('')
     : '<tr><td colspan="5" class="empty">Chưa có phiếu thu nào.</td></tr>';
   const recAll = receipts.filter(x => x.ngay >= rFrom && x.ngay <= rTo);
   $('recFoot').innerHTML = recAll.length
-    ? `<tr><td colspan="2"><b>Tổng thu (${recAll.length} phiếu)</b></td><td class="n"><b>${money(sum(recAll, x => x.tong))}</b></td><td colspan="2"></td></tr>`
+    ? `<tr><td colspan="2"><b>Tổng thu (${recAll.length} phiếu)</b></td><td></td><td class="n"><b>${money(sum(recAll, x => x.tong))}</b></td><td></td></tr>`
     : '';
 
   renderDebt();
