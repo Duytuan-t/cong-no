@@ -139,6 +139,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
   th,td{padding:7px 6px}
   .wrap{max-height:60vh}
 }
+
 </style>
 </head>
 <body>
@@ -259,14 +260,15 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
   </section>
 
   <!-- Chi tiết đơn hàng -->
-  <section class="card">
+  <section class="card" id="printOrders">
     <h2>📋 Chi tiết đơn hàng</h2>
-    <div class="actions" style="margin-top:0">
+    <div class="actions no-print" style="margin-top:0">
       <input type="search" id="searchInput" class="search-input" placeholder="🔍 Tìm nhanh khách hàng, mặt hàng, ĐVT, ngày, tiền...">
       <select id="dcust"><option value="">Tất cả khách hàng</option></select>
       <span class="note">Tháng:</span><span class="mpick" data-for="fthang"></span>
       <button type="button" class="ghost small" id="btnAllMonth">Tất cả</button>
       <button type="button" class="ghost small" id="btnExport">📊 Xuất ra Excel</button>
+      <button type="button" class="ghost small" id="btnPdf">🖨️ Xuất PDF</button>
       <span class="note" id="exportMsg"></span>
     </div>
     <div class="note" id="custClose" style="margin-top:10px"></div>
@@ -1415,6 +1417,29 @@ function exportExcel() {
   }
 }
 $('btnExport').addEventListener('click', exportExcel);
+$('btnPdf').addEventListener('click', () => {
+  const tbl = $('dtable').cloneNode(true);
+  tbl.querySelectorAll('tr').forEach(tr => { if (tr.lastElementChild) tr.lastElementChild.remove(); });
+  const cust = $('custClose').textContent.trim();
+  const html = '<!doctype html><html><head><meta charset="utf-8"><title>Chi tiết đơn hàng</title><style>' +
+    '@page{size:A4 landscape;margin:10mm}' +
+    'body{font-family:Arial,sans-serif;color:#000;background:#fff;font-size:11px}' +
+    'h2{font-size:16px;margin:0 0 4px}.meta{font-size:11px;margin-bottom:8px}' +
+    'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:3px 4px;font-size:10px;color:#000}' +
+    'th{background:#eee}' +
+    '</style></head><body><h2>📋 Chi tiết đơn hàng</h2><div class="meta">In ngày ' +
+    new Date().toLocaleDateString('vi-VN') + (cust ? ' — ' + cust : '') + '</div>' + tbl.outerHTML + '</body></html>';
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument;
+  doc.open(); doc.write(html); doc.close();
+  setTimeout(() => {
+    try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+    catch (e) { setStatus('Không mở được hộp thoại in: ' + e.message); }
+    setTimeout(() => frame.remove(), 2000);
+  }, 300);
+});
 
 // ----- Hiển thị thông báo cuối tháng -----
 function renderNotice() {
