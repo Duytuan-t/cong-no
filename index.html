@@ -940,7 +940,7 @@ function renderThu() {
           const so = mapAlloc[r.id] || 0;
           return `<tr>
             <td>${fmtDate(r.ngay)}</td>
-            ${thuItemCell(r)}
+            <td>${thuItemCell(r)}</td>
             <td class="n">${money(availOf(r))}</td>
             <td class="n ${so > 0 ? 'pos' : ''}">${so > 0 ? money(so) : '—'}</td>
           </tr>`;
@@ -951,7 +951,7 @@ function renderThu() {
     $('tlist').innerHTML = list.length
       ? list.map(r => `<tr>
           <td>${fmtDate(r.ngay)}</td>
-          ${thuItemCell(r)}
+          <td>${thuItemCell(r)}</td>
           <td class="n">${money(availOf(r))}</td>
           <td class="n"><input type="text" inputmode="numeric" data-rid="${r.id}" value="0" style="width:130px;text-align:right"></td>
         </tr>`).join('')
