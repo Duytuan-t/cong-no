@@ -263,7 +263,8 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
       <button type="button" class="ghost small" id="btnPdf">🖨️ Xuất PDF</button>
       <span class="note" id="exportMsg"></span>
     </div>
-    <div class="note" id="custClose" style="margin-top:10px"></div>
+    <div class="note" style="margin-top:6px">Bộ lọc tháng/khách hàng ở đây đồng bộ với bộ lọc tổng ở trên.</div>
+    <div class="note" id="custClose" style="margin-top:6px"></div>
     <div class="wrap">
       <table id="dtable">
         <thead>
@@ -350,7 +351,7 @@ const loiNhuan = r => thanhTien(r) - (Number(r.cpgc) || 0);
 const dathuOf = r => Number(r.dathu) || 0;
 const noCuOf = r => Number(r.noCu) || 0;
 const chuyenOf = r => Number(r.chuyen) || 0;
-const conNo = r => thanhTien(r) + noCuOf(r) - dathuOf(r) - chuyenOf(r);
+const conNo = r => Math.max(0, thanhTien(r) + noCuOf(r) - dathuOf(r) - chuyenOf(r));
 const sum = (arr, f) => arr.reduce((s, r) => s + f(r), 0);
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const fmtMonth = m => m ? m.slice(5) + '/' + m.slice(0, 4) : '';
@@ -1435,10 +1436,19 @@ $('btnPdf').addEventListener('click', () => {
   }, 600);
 });
 
+function orderDebtUntil(kh, endDate) {
+  const orders = rows.filter(r => !r.carryFrom && r.kh === kh && r.ngay <= endDate);
+  const orderIds = new Set(orders.map(r => r.id));
+  const totalSales = sum(orders, thanhTien);
+  const paidForOrders = sum(
+    receipts.filter(x => x.kh === kh && x.ngay <= endDate),
+    rec => sum((rec.phanBo || []).filter(p => orderIds.has(p.rid)), p => p.so)
+  );
+  return Math.max(0, totalSales - paidForOrders);
+}
+
 function debtUntil(kh, endDate) {
-  const orderDebt = sum(rows.filter(r => !r.carryFrom && r.kh === kh && r.ngay <= endDate), thanhTien);
-  const paid = sum(receipts.filter(x => x.kh === kh && x.ngay <= endDate), x => x.tong);
-  return orderDebt - paid;
+  return orderDebtUntil(kh, endDate);
 }
 
 function renderNotice() {
@@ -1485,7 +1495,8 @@ function render() {
     ['Đã thu', money(sum(list, dathuOf))],
     ['Còn nợ', money(sum(list, conNo))],
   ];
-  $('thuNgayBox').innerHTML = `<b>Thu trong ngày ${fmtDate(ngayThu)}:</b> <span class="pos">${money(thuNgay)}</span> (${recThu.length} phiếu)`;
+  const recScopeNote = $('rthang').value ? '' : ' (toàn bộ kỳ)';
+  $('thuNgayBox').innerHTML = `<b>Thu trong ngày ${fmtDate(ngayThu)}:</b> <span class="pos">${money(thuNgay)}</span> (${recThu.length} phiếu)${recScopeNote}`;
   $('stats').innerHTML = stats.map(([k, v], i) => `<div class="stat s${i}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
 
   if (!list.length) {
@@ -1628,10 +1639,11 @@ function renderDebt() {
   const data = custs.map(kh => {
     const R = rows.filter(r => !r.carryFrom && r.kh === kh);
     const P = receipts.filter(r => r.kh === kh);
-    const opening = sum(R.filter(before), thanhTien) - sum(P.filter(before), x => x.tong);
+    const opening = m ? orderDebtUntil(kh, new Date(Number(m.slice(0,4)), Number(m.slice(5,7)) - 1, 0).toLocaleDateString('en-CA')) : 0;
     const phat = sum(R.filter(inM), thanhTien);
     const thu = sum(P.filter(inM), x => x.tong);
-    return { kh, opening, phat, thu, closing: Math.max(0, opening + phat - thu) };
+    const closing = m ? orderDebtUntil(kh, end) : orderDebtUntil(kh, '9999-12-31');
+    return { kh, opening, phat, thu, closing };
   }).filter(d => d.opening || d.phat || d.thu || d.closing).sort((a, b) => b.closing - a.closing);
 
   if (m) {
