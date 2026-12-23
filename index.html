@@ -664,15 +664,23 @@ async function connectDrive(silent = false) {
   }
 }
 
-async function pullFromDrive() {
-  if (!syncReady || pendingPush || pushing) return;
+async function pullFromDrive(force = false) {
+  if (!syncReady) { if (force) connectDrive(false); return; }
+  if (pendingPush || pushing) {
+    if (force) setStatus('Còn thay đổi chưa đồng bộ, đợi vài giây rồi bấm lại.');
+    return;
+  }
   try {
     const remote = await downloadFromDrive();
-    if (remote && remote.updatedAt > savedAt) {
+    if (remote && (force || remote.updatedAt > savedAt)) {
       applyRemote(remote); render();
-      setStatus('Đã cập nhật dữ liệu mới nhất từ Google Drive.');
+      setStatus('Đã tải dữ liệu mới nhất từ Google Drive lúc ' + new Date().toLocaleTimeString('vi-VN') + '.');
+    } else if (force) {
+      setStatus('Dữ liệu trên máy đã là bản mới nhất.');
     }
-  } catch (e) { /* sẽ thử lại lần sau */ }
+  } catch (e) {
+    if (force) setStatus('Không tải được từ Drive: ' + e.message);
+  }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pullFromDrive(); });
 
@@ -683,6 +691,14 @@ function makeDriveButton() {
   driveBtn.textContent = '☁️ Kết nối Google Drive';
   driveBtn.addEventListener('click', () => connectDrive(false));
   document.querySelector('.topbar-right').appendChild(driveBtn);
+
+  const reloadBtn = document.createElement('button');
+  reloadBtn.type = 'button';
+  reloadBtn.id = 'btnReload';
+  reloadBtn.className = $('btnRestoreJson').className;
+  reloadBtn.textContent = '🔄 Tải lại từ Drive';
+  reloadBtn.addEventListener('click', () => pullFromDrive(true));
+  $('btnRestoreJson').insertAdjacentElement('afterend', reloadBtn);
 }
 
 // ----- Khởi động -----
