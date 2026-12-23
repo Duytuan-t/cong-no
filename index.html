@@ -1486,7 +1486,20 @@ $('notice').addEventListener('click', e => {
 });
 
 // ----- Hàm Render chính -----
+// Tính lại số đã thu của từng đơn từ danh sách phiếu thu (phiếu là nguồn chuẩn)
+function recalcDathu() {
+  const map = {};
+  receipts.forEach(rec => (rec.phanBo || []).forEach(p => { map[p.rid] = (map[p.rid] || 0) + (p.so || 0); }));
+  let changed = false;
+  rows.forEach(r => {
+    const want = map[r.id] || 0;
+    if ((r.dathu || 0) !== want) { r.dathu = want; changed = true; }
+  });
+  return changed;
+}
+
 function render() {
+  if (recalcDathu()) saveAllLocal();
   renderNotice();
   const custs = [...new Set(rows.map(r => r.kh))].sort((a, b) => a.localeCompare(b, 'vi'));
   allCusts = custs;
