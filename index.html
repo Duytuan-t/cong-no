@@ -141,6 +141,21 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
 }
 
 
+
+/* ===== Tinh chỉnh giao diện ===== */
+.stat{box-shadow:var(--shadow);transition:transform .15s ease,box-shadow .15s ease}
+.stat:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(0,0,0,.10)}
+.stat .k{letter-spacing:.5px}
+.stat .v{font-size:20px;font-variant-numeric:tabular-nums}
+#dtable th:first-child, #dtable td:first-child{white-space:nowrap}
+@media (max-width:640px){
+  .stat .v{font-size:15px}
+  #dtable th:nth-child(4), #dtable td:nth-child(4),
+  #dtable th:nth-child(5), #dtable td:nth-child(5),
+  #dtable th:nth-child(6), #dtable td:nth-child(6),
+  #dtable th:nth-child(8), #dtable td:nth-child(8),
+  #dtable th:nth-child(9), #dtable td:nth-child(9) { display: none; }
+}
 </style>
 </head>
 <body>
