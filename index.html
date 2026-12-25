@@ -500,7 +500,8 @@ async function removeReportDb() { saveAllLocal(); }
 // Chuyển dữ liệu thanh toán cũ (nếu có) thành phiếu thu
 function runMigration() {
   rows.forEach(r => {
-    if (dathuOf(r) > 0 && !r.mig) {
+    const coPhieu = receipts.some(x => (x.phanBo || []).some(p => p.rid === r.id));
+    if (dathuOf(r) > 0 && !r.mig && !coPhieu) {
       r.mig = true;
       const rec = { id: 'mig-' + r.id, kind: 'receipt', ngay: r.ngaytt || r.ngay, kh: r.kh, tong: dathuOf(r), phanBo: [{ rid: r.id, so: dathuOf(r) }], legacy: true };
       if (!receipts.some(x => x.id === rec.id)) { receipts.push(rec); persistReceipt(rec); }
@@ -1508,6 +1509,8 @@ function recalcDathu() {
   receipts.forEach(rec => (rec.phanBo || []).forEach(p => { map[p.rid] = (map[p.rid] || 0) + (p.so || 0); }));
   let changed = false;
   rows.forEach(r => {
+    // Đơn kiểu cũ có số đã thu nhưng chưa có phiếu: giữ nguyên để bước chuyển đổi tạo phiếu
+    if (!r.mig && !(r.id in map) && (r.dathu || 0) > 0) return;
     const want = map[r.id] || 0;
     if ((r.dathu || 0) !== want) { r.dathu = want; changed = true; }
   });
@@ -1515,7 +1518,7 @@ function recalcDathu() {
 }
 
 function render() {
-  if (recalcDathu()) saveAllLocal();
+  if (recalcDathu()) writeLocal(KEY, rows); // không đổi mốc thời gian đồng bộ
   renderNotice();
   const custs = [...new Set(rows.map(r => r.kh))].sort((a, b) => a.localeCompare(b, 'vi'));
   allCusts = custs;
