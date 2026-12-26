@@ -382,6 +382,11 @@ const conNo = r => thanhTien(r) + noCuOf(r) - dathuOf(r) - chuyenOf(r);
 const sum = (arr, f) => arr.reduce((s, r) => s + f(r), 0);
 const strip = r => { const { id, ...d } = r; return d; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+// Giờ lập phiếu lấy từ mã phiếu (mã bắt đầu bằng thời điểm tạo)
+const gioLap = x => {
+  if (x.legacy || !/^[a-z0-9]{9,13}$/.test(x.id)) return '';
+  return new Date(parseInt(x.id.slice(0, 8), 36)).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
+};
 const fmtMonth = m => m ? m.slice(5) + '/' + m.slice(0, 4) : '';
 const nextMonth = m => { let [y, mo] = m.split('-').map(Number); mo++; if (mo > 12) { mo = 1; y++; } return y + '-' + String(mo).padStart(2, '0'); };
 const lastDay = m => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo, 0).getDate(); return m + '-' + String(d).padStart(2, '0'); };
@@ -1606,10 +1611,10 @@ function render() {
     ? recList.map(x => {
         const chiTiet = x.phanBo.map(p => {
           const r = rows.find(y => y.id === p.rid);
-          return (r ? `${esc(r.mh)} (${fmtDate(r.ngay)})` : 'đơn đã xóa') + ' ' + money(p.so);
+          return (r ? `${esc(r.mh)} (${fmtDate(r.ngay)})` : 'đơn đã xóa');
         }).join('; ');
         return `<tr>
-          <td>${fmtDate(x.ngay)}</td>
+          <td style="white-space:nowrap">${fmtDate(x.ngay)} ${gioLap(x)}</td>
           <td>${esc(x.kh)}</td>
           <td style="white-space:normal">${chiTiet}</td>
           <td class="n">${money(x.tong)}</td>
