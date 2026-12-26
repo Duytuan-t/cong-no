@@ -160,6 +160,9 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
 /* Trang rộng theo màn hình; Chi tiết đơn hàng hiện hết các dòng */
 main{max-width:none;padding-left:12px;padding-right:12px}
 #printOrders .wrap{max-height:none}
+
+/* Cột Ngày gọn lại trong Chi tiết đơn hàng */
+#dtable th:first-child, #dtable td:first-child{width:1%;padding-left:6px;padding-right:4px}
 </style>
 </head>
 <body>
@@ -1619,7 +1622,7 @@ function render() {
       const cls = no > 0 ? 'neg' : 'pos';
       const delLabel = pendingDel === r.id ? 'Bấm lại để xóa' : 'Xóa';
       return `<tr>
-        <td>${fmtDate(r.ngay)}</td>
+        <td>${fmtDate(r.ngay).replace(/\/\d{2}(\d{2})$/, '/$1')}</td>
         <td>${esc(r.kh)}</td>
         <td>${esc(r.mh)}</td>
         <td>${esc(r.dvt)}</td>
