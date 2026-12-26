@@ -1691,7 +1691,7 @@ function renderDebt() {
   const end = m ? lastDay(m) : '9999-12-31';
   const before = x => m && x.ngay < start;
   const inM = x => x.ngay >= start && x.ngay <= end;
-  const custs = [...new Set([...rows.map(r => r.kh), ...receipts.map(r => r.kh)])].sort((a, b) => a.localeCompare(b, 'vi'));
+  const custs = [...new Set([...rows.map(r => r.kh), ...receipts.map(r => r.kh)])].filter(kh => !selCusts.size || selCusts.has(kh)).sort((a, b) => a.localeCompare(b, 'vi'));
   const data = custs.map(kh => {
     const R = rows.filter(r => r.kh === kh);
     const P = receipts.filter(r => r.kh === kh);
