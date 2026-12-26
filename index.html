@@ -597,7 +597,7 @@ async function downloadFromDrive() {
   const id = await findFileId();
   if (!id) return null;
   const res = await authFetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`);
-  if (res.status === 404) { setFileId(null); return null; }
+  if (res.status === 404) { setFileId(null); return downloadFromDrive(); }
   if (!res.ok) throw new Error('không tải được dữ liệu (' + res.status + ')');
   return await res.json();
 }
@@ -623,35 +623,104 @@ async function uploadToDrive(text) {
   setFileId(j.id);
 }
 
+// ----- Gộp dữ liệu giữa máy này và Drive (không ghi đè toàn bộ) -----
+const BASE_KEY = KEY + '-base'; // bản đã đồng bộ lần gần nhất
+let syncChain = Promise.resolve();
+
+const stable = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x))
+  ? Object.keys(x).sort().reduce((o, i) => { o[i] = x[i]; return o; }, {}) : x);
+
+function mergeList(base, local, remote, localWins) {
+  const byId = a => new Map((a || []).map(x => [x.id, x]));
+  const B = byId(base), L = byId(local), R = byId(remote);
+  const out = [];
+  new Set([...R.keys(), ...L.keys()]).forEach(id => {
+    const b = B.get(id), l = L.get(id), r = R.get(id);
+    let pick;
+    if (!base) pick = l && r ? (localWins ? l : r) : (l || r);
+    else if (stable(l) === stable(b)) pick = r;       // máy này không đổi
+    else if (stable(r) === stable(b)) pick = l;       // máy kia không đổi
+    else pick = l || r;                               // cả hai cùng đổi
+    if (pick) out.push(pick);
+  });
+  return out;
+}
+
+function readBase() {
+  try {
+    const b = JSON.parse(localStorage.getItem(BASE_KEY));
+    return b && b.fileId === driveFileId ? b : null;
+  } catch (e) { return null; }
+}
+
+function syncNow() {
+  const run = syncChain.then(doSync);
+  syncChain = run.catch(() => {});
+  return run;
+}
+
+async function doSync() {
+  const remote = await downloadFromDrive();
+  const before = stable([rows, receipts, reports]);
+  if (remote) {
+    const base = readBase();
+    // Máy đã dùng bản cũ (chưa có mốc gộp): lấy bên mới hơn, như trước
+    const upgrading = !base && !localStorage.getItem(BASE_KEY) && localStorage.getItem(DRIVE_FLAG_KEY);
+    if (upgrading) {
+      if (remote.updatedAt >= savedAt) {
+        rows = remote.rows || []; receipts = remote.receipts || []; reports = remote.reports || [];
+      }
+    } else {
+      const localWins = savedAt > remote.updatedAt;
+      const paid = new Set();
+      [base && base.receipts, receipts, remote.receipts].forEach(list =>
+        (list || []).forEach(x => (x.phanBo || []).forEach(p => paid.add(p.rid))));
+      rows = mergeList(base && base.rows, rows, remote.rows, localWins);
+      receipts = mergeList(base && base.receipts, receipts, remote.receipts, localWins);
+      reports = mergeList(base && base.reports, reports, remote.reports, localWins);
+      rows.forEach(r => {
+        if (!paid.has(r.id)) return;
+        r.dathu = receipts.reduce((s, x) => s + (x.phanBo || []).reduce((t, p) => t + (p.rid === r.id ? p.so : 0), 0), 0);
+      });
+    }
+  }
+  const changedHere = stable([rows, receipts, reports]) !== before;
+  writeLocal(KEY, rows); writeLocal(REC_KEY, receipts); writeLocal(REP_KEY, reports);
+
+  const sent = JSON.stringify({ rows, receipts, reports });
+  const needUpload = !remote || stable([rows, receipts, reports]) !== stable([remote.rows || [], remote.receipts || [], remote.reports || []]);
+  const stamp = needUpload ? Date.now() : remote.updatedAt;
+  if (needUpload) await uploadToDrive(JSON.stringify({ version: 4, updatedAt: stamp, ...JSON.parse(sent) }));
+  writeLocal(BASE_KEY, { fileId: driveFileId, ...JSON.parse(sent) });
+
+  // Nếu trong lúc đang gửi có nhập thêm thì gửi tiếp
+  pendingPush = JSON.stringify({ rows, receipts, reports }) !== sent;
+  savedAt = pendingPush ? Date.now() : stamp;
+  try { localStorage.setItem(SAVED_AT_KEY, String(savedAt)); } catch (e) {}
+  if (changedHere) render();
+}
+
 async function pushToDrive() {
   if (!syncReady) return;
-  if (pushing) { pushTimer = setTimeout(pushToDrive, 1000); return; }
-  pushing = true;
-  const snapshot = savedAt;
   try {
-    const payload = JSON.stringify({ version: 3, updatedAt: snapshot, rows, receipts, reports });
-    await uploadToDrive(payload);
-    pendingPush = savedAt !== snapshot;
-    setStatus('Đã đồng bộ lên Google Drive lúc ' + new Date().toLocaleTimeString('vi-VN') + '.');
+    await syncNow();
+    setStatus('Đã đồng bộ với Google Drive lúc ' + new Date().toLocaleTimeString('vi-VN') + '.');
     if (pendingPush) scheduleSync();
   } catch (e) {
     setStatus('Chưa đồng bộ được (' + e.message + '). Dữ liệu vẫn được lưu trên máy này, sẽ thử lại sau 15 giây.');
     clearTimeout(pushTimer);
     pushTimer = setTimeout(pushToDrive, 15000);
-  } finally { pushing = false; }
+  }
 }
 
 async function startSync() {
-  const remote = await downloadFromDrive();
-  const applied = !!(remote && remote.updatedAt > savedAt);
-  if (applied) applyRemote(remote);
+  await syncNow();
   syncReady = true;
   localStorage.setItem(DRIVE_FLAG_KEY, '1');
+  driveBtn.textContent = '☁️ Đã kết nối Google Drive';
+  setStatus('Đã đồng bộ với Google Drive.');
   runMigration();
   render();
-  driveBtn.textContent = '☁️ Đã kết nối Google Drive';
-  if (applied) setStatus('Đã tải dữ liệu mới nhất từ Google Drive.');
-  else scheduleSync();
 }
 
 async function connectDrive(silent = false) {
@@ -672,18 +741,9 @@ async function connectDrive(silent = false) {
 
 async function pullFromDrive(force = false) {
   if (!syncReady) { if (force) connectDrive(false); return; }
-  if (pendingPush || pushing) {
-    if (force) setStatus('Còn thay đổi chưa đồng bộ, đợi vài giây rồi bấm lại.');
-    return;
-  }
   try {
-    const remote = await downloadFromDrive();
-    if (remote && (force || remote.updatedAt > savedAt)) {
-      applyRemote(remote); render();
-      setStatus('Đã tải dữ liệu mới nhất từ Google Drive lúc ' + new Date().toLocaleTimeString('vi-VN') + '.');
-    } else if (force) {
-      setStatus('Dữ liệu trên máy đã là bản mới nhất.');
-    }
+    await syncNow();
+    if (force) setStatus('Đã tải và gộp dữ liệu từ Google Drive lúc ' + new Date().toLocaleTimeString('vi-VN') + '.');
   } catch (e) {
     if (force) setStatus('Không tải được từ Drive: ' + e.message);
   }
