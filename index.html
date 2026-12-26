@@ -748,6 +748,7 @@ async function pullFromDrive(force = false) {
     if (force) setStatus('Không tải được từ Drive: ' + e.message);
   }
 }
+window.addEventListener('focus', () => pullFromDrive());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pullFromDrive(); });
 
 function makeDriveButton() {
@@ -757,14 +758,6 @@ function makeDriveButton() {
   driveBtn.textContent = '☁️ Kết nối Google Drive';
   driveBtn.addEventListener('click', () => connectDrive(false));
   document.querySelector('.topbar-right').appendChild(driveBtn);
-
-  const reloadBtn = document.createElement('button');
-  reloadBtn.type = 'button';
-  reloadBtn.id = 'btnReload';
-  reloadBtn.className = $('btnRestoreJson').className;
-  reloadBtn.textContent = '🔄 Tải lại từ Drive';
-  reloadBtn.addEventListener('click', () => pullFromDrive(true));
-  $('btnRestoreJson').insertAdjacentElement('afterend', reloadBtn);
 }
 
 // ----- Khởi động -----
