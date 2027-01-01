@@ -154,21 +154,35 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
 #dtable th:first-child, #dtable td:first-child{white-space:nowrap}
 @media (max-width:640px){
   .stat .v{font-size:15px}
-  #printOrders .wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-  #dtable{table-layout:fixed;width:100%;min-width:460px;white-space:normal}
-  #dtable th,#dtable td{padding:7px 4px;font-size:11.5px;overflow-wrap:anywhere;word-break:break-word}
-  #dtable th:nth-child(1),#dtable td:nth-child(1){width:62px;white-space:nowrap}
-  #dtable th:nth-child(2),#dtable td:nth-child(2){width:78px;white-space:normal}
-  #dtable th:nth-child(3),#dtable td:nth-child(3){width:auto;min-width:110px;max-width:none;white-space:normal}
-  #dtable th:nth-child(4), #dtable td:nth-child(4),
-  #dtable th:nth-child(5), #dtable td:nth-child(5),
-  #dtable th:nth-child(6), #dtable td:nth-child(6),
-  #dtable th:nth-child(8), #dtable td:nth-child(8),
-  #dtable th:nth-child(9), #dtable td:nth-child(9) { display: none; }
-  #dtable th:nth-child(7),#dtable td:nth-child(7),
-  #dtable th:nth-child(10),#dtable td:nth-child(10),
-  #dtable th:nth-child(11),#dtable td:nth-child(11){width:72px;white-space:nowrap}
-  #dtable th:last-child,#dtable td:last-child{width:56px;white-space:nowrap}
+  #printOrders .wrap{overflow-x:visible;max-height:none;border:0;border-radius:0;margin-top:8px}
+  #dtable{display:block;width:100%;min-width:0;white-space:normal;border-collapse:separate;border-spacing:0 8px}
+  #dtable thead,#dtable tfoot{display:none}
+  #dtable tbody{display:flex;flex-direction:column;gap:10px}
+  #dtable tbody tr{display:grid;grid-template-columns:1fr auto;gap:4px 8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:var(--shadow)}
+  #dtable tbody tr:nth-child(even) td,#dtable tbody tr:hover td{background:transparent}
+  #dtable tbody td{display:block;border:0;padding:0;text-align:left!important;color:var(--text)!important;font-weight:400;overflow-wrap:anywhere;word-break:break-word}
+  #dtable tbody td:nth-child(1){grid-column:1;font-size:12px;color:var(--muted)!important;font-weight:600}
+  #dtable tbody td:nth-child(2){grid-column:2;text-align:right!important;font-size:12.5px;font-weight:700;color:var(--accent)!important}
+  #dtable tbody td:nth-child(3){grid-column:1 / -1;font-size:14px;font-weight:700;margin:2px 0 4px}
+  #dtable tbody td:nth-child(4),
+  #dtable tbody td:nth-child(5),
+  #dtable tbody td:nth-child(6),
+  #dtable tbody td:nth-child(8),
+  #dtable tbody td:nth-child(9){display:none}
+  #dtable tbody td:nth-child(7),
+  #dtable tbody td:nth-child(10),
+  #dtable tbody td:nth-child(11){grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;font-size:13px;padding-top:4px;border-top:1px dashed var(--line);font-variant-numeric:tabular-nums}
+  #dtable tbody td:nth-child(7)::before{content:"Thành tiền";color:var(--muted);font-weight:500}
+  #dtable tbody td:nth-child(7){color:#2563eb!important;font-weight:700}
+  #dtable tbody td:nth-child(10)::before{content:"Đã thu";color:var(--muted);font-weight:500}
+  #dtable tbody td:nth-child(10){color:#7c3aed!important;font-weight:600}
+  #dtable tbody td:nth-child(11)::before{content:"Còn nợ";color:var(--muted);font-weight:500}
+  #dtable tbody td:nth-child(11){font-weight:700}
+  #dtable tbody td:nth-child(11).neg{color:#dc2626!important}
+  #dtable tbody td:nth-child(11).pos{color:#16a34a!important}
+  #dtable tbody td:last-child{grid-column:1 / -1;display:flex;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line);margin-top:4px}
+  #dtable tbody td:last-child button{flex:1 1 auto;padding:8px 10px;font-size:13px}
+  #dtableMobileSum{display:block!important;border-radius:12px!important;padding:12px!important;font-size:13px!important;font-variant-numeric:tabular-nums}
 }
 
 
@@ -1828,6 +1842,22 @@ function render() {
     <td class="n">${money(sum(list, dathuOf))}</td>
     <td class="n">${money(sum(list, conNo))}</td>
     <td></td></tr>` : '';
+  let mobileSum = document.getElementById('dtableMobileSum');
+  if (!mobileSum) {
+    mobileSum = document.createElement('div');
+    mobileSum.id = 'dtableMobileSum';
+    mobileSum.style.cssText = 'display:none;margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:12.5px';
+    $('dtable').insertAdjacentElement('afterend', mobileSum);
+  }
+  if (list.length) {
+    const sumNo = sum(list, conNo);
+    mobileSum.innerHTML = `<div style="font-weight:700;margin-bottom:6px">Tổng (${list.length} đơn)</div>` +
+      `<div style="display:flex;justify-content:space-between"><span>Thành tiền</span><b style="color:#2563eb">${money(sum(list, thanhTien))}</b></div>` +
+      `<div style="display:flex;justify-content:space-between"><span>Đã thu</span><b style="color:#7c3aed">${money(sum(list, dathuOf))}</b></div>` +
+      `<div style="display:flex;justify-content:space-between"><span>Còn nợ</span><b class="${sumNo > 0 ? 'neg' : 'pos'}">${money(sumNo)}</b></div>`;
+  } else {
+    mobileSum.innerHTML = '';
+  }
 
   const cc = $('fcust').value;
   const endAll = $('fto').value || '9999-12-31';
