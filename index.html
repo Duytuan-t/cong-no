@@ -444,8 +444,6 @@ let dirtyFrom = null;
 let syncTimer = null;
 let selCusts = new Set();
 let editingRowId = null;
-let coll = null;
-let migrated = false;
 let modalCallback = null;
 
 // ----- Quản lý Modal xác nhận -----
@@ -507,7 +505,7 @@ let tokenClient = null, tokenWaiter = null;
 let driveToken = null, tokenExpiresAt = 0;
 let driveFileId = localStorage.getItem(DRIVE_FILE_KEY) || null;
 let savedAt = Number(localStorage.getItem(SAVED_AT_KEY)) || 0;
-let syncReady = false, pendingPush = false, pushing = false, pushTimer = null;
+let syncReady = false, pendingPush = false, pushTimer = null;
 let driveBtn = null;
 
 function configured() { return !GOOGLE_CLIENT_ID.startsWith('DAN_CLIENT_ID'); }
@@ -530,7 +528,16 @@ function applyRemote(data) {
 }
 
 const DEL_KEY = KEY + '-deleted';
-let deletedIds = (() => { try { return JSON.parse(localStorage.getItem(DEL_KEY)) || {}; } catch (e) { return {}; } })();
+const DEL_TTL_MS = 180 * 24 * 60 * 60 * 1000;
+function pruneDeleted(map) {
+  const now = Date.now();
+  const out = {};
+  Object.entries(map || {}).forEach(([id, v]) => {
+    if (!v || typeof v !== 'object' || !v.at || (now - v.at) <= DEL_TTL_MS) out[id] = v;
+  });
+  return out;
+}
+let deletedIds = (() => { try { return pruneDeleted(JSON.parse(localStorage.getItem(DEL_KEY)) || {}); } catch (e) { return {}; } })();
 function markDeleted(type, id) {
   if (!id) return;
   deletedIds[id] = { type, at: Date.now() };
@@ -723,7 +730,7 @@ async function doSync() {
       [base && base.receipts, receipts, remote.receipts].forEach(list =>
         (list || []).forEach(x => (x.phanBo || []).forEach(p => paid.add(p.rid))));
       const remoteTomb = remote.deletedIds || {};
-      deletedIds = { ...remoteTomb, ...deletedIds };
+      deletedIds = pruneDeleted({ ...remoteTomb, ...deletedIds });
       try { localStorage.setItem(DEL_KEY, JSON.stringify(deletedIds)); } catch (e) {}
       const filterDel = (list, keepIds) => (list || []).filter(x => !deletedIds[x.id] || (keepIds && keepIds.has(x.id)));
       const localRepIds = new Set(reports.map(x => x.id));
@@ -1316,12 +1323,17 @@ function markDirtyRec(rec) {
 }
 function runSync() {
   if (!dirtyFrom) return;
+  if (inSync || closingMonth) {
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(runSync, 600);
+    return;
+  }
   const m0 = dirtyFrom;
   dirtyFrom = null;
-  if (inSync || closingMonth) return;
   inSync = true;
   try {
-    reports.map(x => x.thang).filter(t => t >= m0).sort().forEach(t => {
+    const targets = reports.map(x => x.thang).filter(t => t >= m0).sort();
+    targets.forEach(t => {
       if (t === closingMonth) return;
       if (!rows.some(r => r.ngay.startsWith(t))) return;
       if (reopenMonth(t)) return;
@@ -1897,8 +1909,8 @@ function renderDebt() {
   const data = custs.map(kh => {
     const R = rows.filter(r => r.kh === kh);
     const P = receipts.filter(r => r.kh === kh);
-    const openingBase = sum(R.filter(before), thanhTien) - sum(P.filter(before), x => x.tong);
-    const opening = openingBase;
+    const openingBase = sum(R.filter(before), giaTriDon) - sum(P.filter(before), x => x.tong);
+    const opening = Math.max(0, openingBase);
     const phat = m ? sum(R.filter(inM), giaTriDon) : sum(R.filter(inM), thanhTien);
     const thu = sum(P.filter(inM), x => x.tong);
     return { kh, opening, phat, thu, closing: Math.max(0, opening + phat - thu) };
