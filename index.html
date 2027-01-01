@@ -268,6 +268,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
     <div class="actions" style="margin-top:0">
       <label style="flex-direction:row;align-items:center;gap:6px">Ngày <input type="date" id="ngayThu"></label>
       <div id="thuNgayBox"></div>
+      <select id="rcust"><option value="">Tất cả khách hàng</option></select>
       <span class="mpick" data-for="rthang"></span><input type="hidden" id="rthang">
       <button type="button" class="ghost small" id="btnRecAll">Tất cả</button>
     </div>
@@ -383,7 +384,7 @@ const dathuOf = r => r.dathu || 0;
 const noCuOf = r => r.noCu || 0;
 const chuyenOf = r => r.chuyen || 0;
 const giaTriDon = r => (r.carryFrom || r.noCu) ? 0 : thanhTien(r);
-const conNo = r => thanhTien(r) + noCuOf(r) - dathuOf(r) - chuyenOf(r);
+const conNo = r => thanhTien(r) + noCuOf(r) - dathuOf(r);
 const sum = (arr, f) => arr.reduce((s, r) => s + f(r), 0);
 const strip = r => { const { id, ...d } = r; return d; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -845,6 +846,8 @@ $('fileRestore').addEventListener('change', e => {
           rows = data.rows;
           receipts = Array.isArray(data.receipts) ? data.receipts : [];
           reports = Array.isArray(data.reports) ? data.reports : [];
+          deletedIds = {};
+          try { localStorage.setItem(DEL_KEY, '{}'); localStorage.removeItem(BASE_KEY); } catch (e) {}
           saveAllLocal();
           render();
           $('backupMsg').textContent = `Đã khôi phục ${rCount} đơn, ${pCount} phiếu thu!`;
@@ -889,6 +892,7 @@ function resetForm() {
 }
 
 function fillForm(r) {
+  if (r.carryFrom || r.noCu) { $('msg').textContent = 'Dòng nợ chuyển tự động không thể sửa trực tiếp.'; return; }
   editingRowId = r.id;
   $('eid').value = r.id;
   $('ngay').value = r.ngay; $('kh').value = r.kh; $('mh').value = r.mh; $('dvt').value = r.dvt;
@@ -1374,7 +1378,8 @@ function closeMonth(m) {
   const changed = [];
   const byKh = {};
   inM.forEach(r => {
-    const c = conNo(r);
+    if (r.carryFrom || r.noCu) return;
+    const c = Math.max(0, conNo(r) - chuyenOf(r));
     if (c !== 0) {
       r.chuyen = chuyenOf(r) + c;
       byKh[r.kh] = (byKh[r.kh] || 0) + c;
@@ -1435,6 +1440,7 @@ function reopenMonth(m) {
   rows = rows.filter(r => !removeIds.has(r.id));
   carries.forEach(c => removeRowDb(c.id));
   reports = reports.filter(x => x.thang !== m);
+  removeReportDb('report-' + m);
   return null;
 }
 
@@ -1464,8 +1470,9 @@ $('reportBody').addEventListener('click', e => {
 
 $('dcust').addEventListener('change', () => { $('fcust').value = $('dcust').value; render(); });
 $('btnAllMonth').addEventListener('click', () => { setMonth('fthang', ''); $('fthang').dispatchEvent(new Event('input')); });
+$('rcust').addEventListener('change', render);
 $('rthang').addEventListener('input', render);
-$('btnRecAll').addEventListener('click', () => { setMonth('rthang', ''); render(); });
+$('btnRecAll').addEventListener('click', () => { $('rcust').value = ''; setMonth('rthang', ''); render(); });
 
 // ----- Lọc danh sách đơn hàng hiện tại (bao gồm Tìm kiếm nhanh) -----
 function getFilteredOrders() {
@@ -1668,8 +1675,10 @@ function render() {
         <td class="n">${money(loiNhuan(r))}</td>
         <td class="n">${money(dathuOf(r))}</td>
         <td class="n ${cls}">${money(no)}</td>
-        <td><button type="button" class="small ghost" data-act="edit" data-id="${r.id}">Sửa</button>
-            <button type="button" class="small danger" data-act="del" data-id="${r.id}">${delLabel}</button>${pendingDel === r.id ? ` <button type="button" class="small ghost" data-act="cancel" data-id="${r.id}">Hủy</button>` : ''}</td>
+        <td>${(r.carryFrom || r.noCu)
+          ? '<span class="note" title="Dòng chuyển nợ tự động, quản lý ở mục Chốt tháng">🔒 Nợ chuyển</span>'
+          : `<button type="button" class="small ghost" data-act="edit" data-id="${r.id}">Sửa</button>
+            <button type="button" class="small danger" data-act="del" data-id="${r.id}">${delLabel}</button>${pendingDel === r.id ? ` <button type="button" class="small ghost" data-act="cancel" data-id="${r.id}">Hủy</button>` : ''}`}</td>
       </tr>`;
     }).join('');
   }
@@ -1699,9 +1708,14 @@ function render() {
       : 'Không có khách nào còn nợ.';
   }
 
+  const recCusts = [...new Set(receipts.map(x => x.kh))].sort((a, b) => a.localeCompare(b, 'vi'));
+  const curRcust = $('rcust').value;
+  $('rcust').innerHTML = '<option value="">Tất cả khách hàng</option>' + recCusts.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  $('rcust').value = recCusts.includes(curRcust) ? curRcust : '';
+  const rCust = $('rcust').value;
   const rm = $('rthang').value;
   const rFrom = rm ? rm + '-01' : '', rTo = rm ? lastDay(rm) : '9999-12-31';
-  const recList = receipts.filter(x => x.ngay >= rFrom && x.ngay <= rTo).sort((a, b) => b.ngay.localeCompare(a.ngay)).slice(0, 50);
+  const recList = receipts.filter(x => (!rCust || x.kh === rCust) && x.ngay >= rFrom && x.ngay <= rTo).sort((a, b) => b.ngay.localeCompare(a.ngay)).slice(0, 50);
   $('recBody').innerHTML = recList.length
     ? recList.map(x => {
         const chiTiet = x.phanBo.map(p => {
@@ -1717,7 +1731,7 @@ function render() {
         </tr>`;
       }).join('')
     : '<tr><td colspan="5" class="empty">Chưa có phiếu thu nào.</td></tr>';
-  const recAll = receipts.filter(x => x.ngay >= rFrom && x.ngay <= rTo);
+  const recAll = receipts.filter(x => (!rCust || x.kh === rCust) && x.ngay >= rFrom && x.ngay <= rTo);
   $('recFoot').innerHTML = recAll.length
     ? `<tr><td colspan="2"><b>Tổng thu (${recAll.length} phiếu)</b></td><td></td><td class="n"><b>${money(sum(recAll, x => x.tong))}</b></td><td></td></tr>`
     : '';
@@ -1790,10 +1804,8 @@ function renderDebt() {
   const data = custs.map(kh => {
     const R = rows.filter(r => r.kh === kh);
     const P = receipts.filter(r => r.kh === kh);
-    const closedMonthsBefore = new Set(reports.filter(rep => rep.thang < m).map(rep => rep.thang));
     const openingBase = sum(R.filter(before), thanhTien) - sum(P.filter(before), x => x.tong);
-    const openingCarry = m ? sum(R.filter(r => r.carryFrom && r.carryFrom < m && r.ngay <= end && !closedMonthsBefore.has(r.carryFrom) && r.ngay < start), noCuOf) : 0;
-    const opening = openingBase + openingCarry;
+    const opening = openingBase;
     const phat = m ? sum(R.filter(inM), giaTriDon) : sum(R.filter(inM), thanhTien);
     const thu = sum(P.filter(inM), x => x.tong);
     return { kh, opening, phat, thu, closing: Math.max(0, opening + phat - thu) };
