@@ -382,7 +382,7 @@ const loiNhuan = r => thanhTien(r) - (Number(r.cpgc) || 0);
 const dathuOf = r => r.dathu || 0;
 const noCuOf = r => r.noCu || 0;
 const chuyenOf = r => r.chuyen || 0;
-const giaTriDon = r => (r.carryFrom || r.noCu) ? noCuOf(r) : thanhTien(r);
+const giaTriDon = r => (r.carryFrom || r.noCu) ? 0 : thanhTien(r);
 const conNo = r => thanhTien(r) + noCuOf(r) - dathuOf(r) - chuyenOf(r);
 const sum = (arr, f) => arr.reduce((s, r) => s + f(r), 0);
 const strip = r => { const { id, ...d } = r; return d; };
@@ -1591,7 +1591,7 @@ function renderNotice() {
   const ym = today().slice(0, 7);
   const end = ym + '-' + String(last).padStart(2, '0');
   const debtors = [...new Set(rows.map(r => r.kh))]
-    .map(kh => ({ kh, no: sum(rows.filter(r => r.kh === kh && r.ngay <= end), giaTriDon) - sum(receipts.filter(x => x.kh === kh && x.ngay <= end), x => x.tong) }))
+    .map(kh => ({ kh, no: sum(rows.filter(r => r.kh === kh && r.ngay <= end), thanhTien) - sum(receipts.filter(x => x.kh === kh && x.ngay <= end), x => x.tong) }))
     .filter(d => d.no > 0)
     .sort((a, b) => b.no - a.no);
   if (!debtors.length) { $('notice').innerHTML = ''; return; }
@@ -1686,12 +1686,12 @@ function render() {
   const cc = $('fcust').value;
   if (cc) {
     const endDate = $('fto').value || '9999-12-31';
-    const closingCc = Math.max(0, sum(rows.filter(r => r.kh === cc && r.ngay <= endDate), giaTriDon) - sum(receipts.filter(x => x.kh === cc && x.ngay <= endDate), x => x.tong));
+    const closingCc = Math.max(0, sum(rows.filter(r => r.kh === cc && r.ngay <= endDate), thanhTien) - sum(receipts.filter(x => x.kh === cc && x.ngay <= endDate), x => x.tong));
     $('custClose').innerHTML = `Nợ cuối kỳ của <b>${esc(cc)}</b> (đến ${$('fto').value ? fmtDate($('fto').value) : 'hiện tại'}): <b class="${closingCc > 0 ? 'neg' : 'pos'}">${money(closingCc)}</b>`;
   } else {
     const endAll = $('fto').value || '9999-12-31';
     const debtors = [...new Set(rows.map(r => r.kh))]
-      .map(kh => ({ kh, no: sum(rows.filter(r => r.kh === kh && r.ngay <= endAll), giaTriDon) - sum(receipts.filter(x => x.kh === kh && x.ngay <= endAll), x => x.tong) }))
+      .map(kh => ({ kh, no: sum(rows.filter(r => r.kh === kh && r.ngay <= endAll), thanhTien) - sum(receipts.filter(x => x.kh === kh && x.ngay <= endAll), x => x.tong) }))
       .filter(d => d.no > 0)
       .sort((a, b) => b.no - a.no);
     $('custClose').innerHTML = debtors.length
@@ -1790,8 +1790,11 @@ function renderDebt() {
   const data = custs.map(kh => {
     const R = rows.filter(r => r.kh === kh);
     const P = receipts.filter(r => r.kh === kh);
-    const opening = sum(R.filter(before), giaTriDon) - sum(P.filter(before), x => x.tong);
-    const phat = sum(R.filter(inM), giaTriDon);
+    const closedMonthsBefore = new Set(reports.filter(rep => rep.thang < m).map(rep => rep.thang));
+    const openingBase = sum(R.filter(before), thanhTien) - sum(P.filter(before), x => x.tong);
+    const openingCarry = m ? sum(R.filter(r => r.carryFrom && r.carryFrom < m && r.ngay <= end && !closedMonthsBefore.has(r.carryFrom) && r.ngay < start), noCuOf) : 0;
+    const opening = openingBase + openingCarry;
+    const phat = m ? sum(R.filter(inM), giaTriDon) : sum(R.filter(inM), thanhTien);
     const thu = sum(P.filter(inM), x => x.tong);
     return { kh, opening, phat, thu, closing: Math.max(0, opening + phat - thu) };
   }).filter(d => d.opening || d.phat || d.thu || d.closing).sort((a, b) => b.closing - a.closing);
