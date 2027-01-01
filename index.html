@@ -52,7 +52,10 @@ button.danger:hover{opacity:.9}
 .stat.s1{background:rgba(217,119,6,.12);border-left:4px solid #d97706}.stat.s1 .v{color:#d97706}
 .stat.s2{background:rgba(22,163,74,.12);border-left:4px solid #16a34a}.stat.s2 .v{color:#16a34a}
 .stat.s3{background:rgba(124,58,237,.12);border-left:4px solid #7c3aed}.stat.s3 .v{color:#7c3aed}
-.stat.s4{background:rgba(220,38,38,.12);border-left:4px solid #dc2626}.stat.s4 .v{color:#dc2626}
+.stat.s4{background:rgba(220,38,38,.12);border-left:4px solid #dc2626;cursor:pointer;position:relative}.stat.s4:hover{outline:2px solid rgba(220,38,38,.35)}
+.debt-modal-card{max-width:780px;width:100%}
+.debt-modal-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:13px;color:var(--muted)}
+.stat.s4 .v{color:#dc2626}
 .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .preview{font-size:13px;color:var(--muted);margin-left:auto}
 .msg{color:var(--danger);font-size:13px;min-height:18px;margin-top:4px}
@@ -349,6 +352,29 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
     </div>
   </section>
 </main>
+
+<!-- Modal danh sách đơn còn nợ -->
+<div class="modal-backdrop" id="debtOrdersModal" hidden>
+  <div class="modal debt-modal-card">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+      <h3 id="debtModalTitle" style="margin:0">📌 Danh sách đơn còn nợ</h3>
+      <button type="button" class="small ghost" id="debtModalClose">Đóng</button>
+    </div>
+    <div class="debt-modal-meta" id="debtModalMeta"></div>
+    <div class="wrap" style="margin-top:0;max-height:55vh">
+      <table>
+        <thead>
+          <tr>
+            <th>Ngày</th><th>Khách hàng</th><th>Mặt hàng</th>
+            <th class="n">Thành tiền / Nợ cũ</th><th class="n">Đã thu</th><th class="n">Còn nợ</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="debtModalBody"></tbody>
+        <tfoot id="debtModalFoot"></tfoot>
+      </table>
+    </div>
+  </div>
+</div>
 
 <!-- Modal xác nhận an toàn (không dùng alert/confirm) -->
 <div class="modal-backdrop" id="confirmModal" hidden>
@@ -888,7 +914,60 @@ function resetForm() {
   $('btnSave').textContent = 'Thêm đơn';
   $('btnCancel').hidden = true;
   $('msg').textContent = '';
-  updPreview();
+  
+// ----- Modal xem nhanh các đơn còn nợ khi bấm ô CÒN NỢ -----
+function openDebtOrdersModal() {
+  const filtered = getFilteredOrders().filter(r => conNo(r) > 0);
+  const fallbackAll = !filtered.length ? rows.filter(r => conNo(r) > 0).sort((a, b) => a.ngay.localeCompare(b.ngay)) : [];
+  const list = filtered.length ? filtered : fallbackAll;
+  const from = $('ffrom').value, to = $('fto').value, cust = $('fcust').value;
+  const scope = [
+    cust ? 'KH: ' + cust : '',
+    (from || to) ? `${from ? fmtDate(from) : '...'} – ${to ? fmtDate(to) : '...'}` : 'Toàn bộ'
+  ].filter(Boolean).join(' · ');
+  $('debtModalTitle').textContent = `📌 Các đơn còn nợ (${list.length} đơn)`;
+  $('debtModalMeta').innerHTML = `<span>Phạm vi: <b>${esc(scope)}</b>${!filtered.length && fallbackAll.length ? ' · <i>Đang hiển thị toàn bộ đơn còn nợ ngoài bộ lọc hiện tại</i>' : ''}</span><span>Tổng nợ: <b class="neg">${money(sum(list, conNo))}</b></span>`;
+  $('debtModalBody').innerHTML = list.length ? list.map(r => {
+    const baseVal = noCuOf(r) > 0 ? noCuOf(r) : thanhTien(r);
+    return `<tr>
+      <td>${fmtDate(r.ngay)}</td>
+      <td>${esc(r.kh)}</td>
+      <td>${esc(r.mh)}${r.carryFrom ? ' <span class="note">(chuyển kỳ)</span>' : ''}</td>
+      <td class="n">${money(baseVal)}</td>
+      <td class="n">${money(dathuOf(r))}</td>
+      <td class="n neg">${money(conNo(r))}</td>
+      <td><button type="button" class="small ghost" data-collect-kh="${esc(r.kh)}">Thu tiền</button></td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="7" class="empty">Không có đơn nào còn nợ.</td></tr>';
+  $('debtModalFoot').innerHTML = list.length ? `<tr><td colspan="3">Tổng (${list.length} đơn)</td><td class="n">${money(sum(list, r => noCuOf(r) > 0 ? noCuOf(r) : thanhTien(r)))}</td><td class="n">${money(sum(list, dathuOf))}</td><td class="n neg">${money(sum(list, conNo))}</td><td></td></tr>` : '';
+  $('debtOrdersModal').hidden = false;
+}
+function closeDebtOrdersModal() { $('debtOrdersModal').hidden = true; }
+$('debtModalClose').addEventListener('click', closeDebtOrdersModal);
+$('debtOrdersModal').addEventListener('click', e => {
+  if (e.target === $('debtOrdersModal')) { closeDebtOrdersModal(); return; }
+  const btn = e.target.closest('button[data-collect-kh]');
+  if (btn) {
+    const kh = btn.dataset.collectKh;
+    closeDebtOrdersModal();
+    tSel = new Set([kh]);
+    tOpen = false;
+    renderTcustBox();
+    renderThu();
+    $('thu-anchor').scrollIntoView({ behavior: 'smooth' });
+  }
+});
+$('stats').addEventListener('click', e => {
+  if (e.target.closest('#statConNo')) openDebtOrdersModal();
+});
+$('stats').addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('#statConNo')) {
+    e.preventDefault();
+    openDebtOrdersModal();
+  }
+});
+
+updPreview();
 }
 
 function fillForm(r) {
@@ -1654,7 +1733,7 @@ function render() {
     ['Còn nợ', money(sum(list, conNo))],
   ];
   $('thuNgayBox').innerHTML = `<b>Thu trong ngày ${fmtDate(ngayThu)}:</b> <span class="pos">${money(thuNgay)}</span> (${recThu.length} phiếu)`;
-  $('stats').innerHTML = stats.map(([k, v], i) => `<div class="stat s${i}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  $('stats').innerHTML = stats.map(([k, v], i) => `<div class="stat s${i}" ${i === 4 ? 'id="statConNo" role="button" tabindex="0" title="Bấm để xem các đơn còn nợ"' : ''}><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
 
   if (!list.length) {
     $('tbody').innerHTML = '<tr><td colspan="12" class="empty">Không tìm thấy đơn hàng nào.</td></tr>';
