@@ -201,7 +201,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
         <label class="mo">Chi phí gia công <input type="text" inputmode="numeric" id="cpgc" value="0"></label>
       </div>
       <div class="vt-box">
-        <div class="note vt-title">🧱 Vật tư mua vào (chi phí gia công của đơn = tổng vật tư)</div>
+        <div class="note vt-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><span>🧱 Vật tư mua vào (chi phí gia công của đơn = tổng vật tư)</span><button type="button" class="small ghost" id="btnVtClear" hidden>Xóa hết vật tư</button></div>
         <div class="form-grid">
           <label>Tên vật tư <input id="vtTen" autocomplete="off" placeholder="Tên vật tư"></label>
           <label class="sm">ĐVT <input id="vtDvt" autocomplete="off" placeholder="kg"></label>
@@ -382,6 +382,7 @@ const loiNhuan = r => thanhTien(r) - (Number(r.cpgc) || 0);
 const dathuOf = r => r.dathu || 0;
 const noCuOf = r => r.noCu || 0;
 const chuyenOf = r => r.chuyen || 0;
+const giaTriDon = r => (r.carryFrom || r.noCu) ? noCuOf(r) : thanhTien(r);
 const conNo = r => thanhTien(r) + noCuOf(r) - dathuOf(r) - chuyenOf(r);
 const sum = (arr, f) => arr.reduce((s, r) => s + f(r), 0);
 const strip = r => { const { id, ...d } = r; return d; };
@@ -499,12 +500,25 @@ function applyRemote(data) {
   try { localStorage.setItem(SAVED_AT_KEY, String(savedAt)); } catch (e) {}
 }
 
-async function persist(r) { if (!inSync && r.ngay) markDirty(r.ngay); saveAllLocal(); }
-async function removeRowDb(id, ngay) { if (!inSync && ngay) markDirty(ngay); saveAllLocal(); }
-async function persistReceipt(rec) { if (!inSync) markDirtyRec(rec); saveAllLocal(); }
-async function removeReceiptDb() { saveAllLocal(); }
-async function persistReport() { saveAllLocal(); }
-async function removeReportDb() { saveAllLocal(); }
+const DEL_KEY = KEY + '-deleted';
+let deletedIds = (() => { try { return JSON.parse(localStorage.getItem(DEL_KEY)) || {}; } catch (e) { return {}; } })();
+function markDeleted(type, id) {
+  if (!id) return;
+  deletedIds[id] = { type, at: Date.now() };
+  try { localStorage.setItem(DEL_KEY, JSON.stringify(deletedIds)); } catch (e) {}
+}
+function clearDeleted(id) {
+  if (id && deletedIds[id]) {
+    delete deletedIds[id];
+    try { localStorage.setItem(DEL_KEY, JSON.stringify(deletedIds)); } catch (e) {}
+  }
+}
+async function persist(r) { if (r && r.id) clearDeleted(r.id); if (!inSync && r.ngay) markDirty(r.ngay); saveAllLocal(); }
+async function removeRowDb(id, ngay) { markDeleted('row', id); if (!inSync && ngay) markDirty(ngay); saveAllLocal(); }
+async function persistReceipt(rec) { if (rec && rec.id) clearDeleted(rec.id); if (!inSync) markDirtyRec(rec); saveAllLocal(); }
+async function removeReceiptDb(id) { markDeleted('receipt', id); saveAllLocal(); }
+async function persistReport(rep) { if (rep && rep.id) clearDeleted(rep.id); saveAllLocal(); }
+async function removeReportDb(id) { markDeleted('report', id); saveAllLocal(); }
 
 // Chuyển dữ liệu thanh toán cũ (nếu có) thành phiếu thu
 function runMigration() {
@@ -679,9 +693,13 @@ async function doSync() {
       const paid = new Set();
       [base && base.receipts, receipts, remote.receipts].forEach(list =>
         (list || []).forEach(x => (x.phanBo || []).forEach(p => paid.add(p.rid))));
-      rows = mergeList(base && base.rows, rows, remote.rows, localWins);
-      receipts = mergeList(base && base.receipts, receipts, remote.receipts, localWins);
-      reports = mergeList(base && base.reports, reports, remote.reports, localWins);
+      const remoteTomb = remote.deletedIds || {};
+      deletedIds = { ...remoteTomb, ...deletedIds };
+      try { localStorage.setItem(DEL_KEY, JSON.stringify(deletedIds)); } catch (e) {}
+      const filterDel = list => (list || []).filter(x => !deletedIds[x.id]);
+      rows = filterDel(mergeList(base && base.rows, rows, remote.rows, localWins));
+      receipts = filterDel(mergeList(base && base.receipts, receipts, remote.receipts, localWins));
+      reports = filterDel(mergeList(base && base.reports, reports, remote.reports, localWins));
       rows.forEach(r => {
         if (!paid.has(r.id)) return;
         r.dathu = receipts.reduce((s, x) => s + (x.phanBo || []).reduce((t, p) => t + (p.rid === r.id ? p.so : 0), 0), 0);
@@ -694,7 +712,7 @@ async function doSync() {
   const sent = JSON.stringify({ rows, receipts, reports });
   const needUpload = !remote || stable([rows, receipts, reports]) !== stable([remote.rows || [], remote.receipts || [], remote.reports || []]);
   const stamp = needUpload ? Date.now() : remote.updatedAt;
-  if (needUpload) await uploadToDrive(JSON.stringify({ version: 4, updatedAt: stamp, ...JSON.parse(sent) }));
+  if (needUpload) await uploadToDrive(JSON.stringify({ version: 5, updatedAt: stamp, deletedIds, ...JSON.parse(sent) }));
   writeLocal(BASE_KEY, { fileId: driveFileId, ...JSON.parse(sent) });
 
   // Nếu trong lúc đang gửi có nhập thêm thì gửi tiếp
@@ -1108,6 +1126,9 @@ $('btnReceipt').addEventListener('click', () => {
   const a = currentAlloc();
   if (!a.cs.length) { msg.textContent = 'Vui lòng chọn khách hàng.'; return; }
   if (a.tong <= 0 || !a.out.length) { msg.textContent = 'Vui lòng nhập số tiền thu.'; return; }
+  if ($('tmode').value === 'auto' && a.left > 0) {
+    msg.textContent = `Lưu ý: phần dư ${money(a.left)} vượt quá tổng nợ hiện tại sẽ không được ghi vào phiếu thu.`;
+  }
   if (a.over) { msg.textContent = 'Có đơn thu vượt quá số còn nợ của đơn đó.'; return; }
   const groups = {};
   a.out.forEach(x => { (groups[x.r.kh] = groups[x.r.kh] || []).push(x); });
@@ -1273,10 +1294,18 @@ function renderVt() {
   $('vtTable').innerHTML = `<thead><tr><th>Vật tư</th><th>ĐVT</th><th class="n">SL</th><th class="n">Đơn giá</th><th class="n">Thành tiền</th><th></th></tr></thead><tbody>${body}</tbody>`
     + (vtDraft.length ? `<tfoot><tr><td colspan="4">Tổng vật tư = chi phí gia công</td><td class="n">${money(vtTotal(vtDraft))}</td><td></td></tr></tfoot>` : '');
   $('cpgc').disabled = vtDraft.length > 0;
+  if ($('btnVtClear')) $('btnVtClear').hidden = vtDraft.length === 0;
   if (vtDraft.length) $('cpgc').value = fmtMoney(vtTotal(vtDraft));
   updPreview();
 }
 $('vtDg').addEventListener('input', () => { $('vtDg').value = fmtMoney(parseMoney('vtDg')); });
+$('btnVtClear').addEventListener('click', () => {
+  vtDraft = [];
+  vtEdit = -1;
+  $('btnVtAdd').textContent = '+ Thêm vật tư';
+  $('cpgc').disabled = false;
+  renderVt();
+});
 $('btnVtAdd').addEventListener('click', () => {
   const ten = $('vtTen').value.trim();
   const sl = parseFloat($('vtSl').value) || 0;
@@ -1511,7 +1540,9 @@ function exportExcel() {
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Chi tiết');
-  const name = 'cong-no-' + (from ? from.slice(0, 7) : 'tat-ca') + '.xlsx';
+  const to = $('fto').value;
+  const periodTag = $('fthang').value ? $('fthang').value : ((from || to) ? `${from || 'dau'}_${to || 'cuoi'}` : 'tat-ca');
+  const name = 'cong-no-' + periodTag + '.xlsx';
   try {
     XLSX.writeFile(wb, name);
     msg.textContent = 'Đã xuất ' + list.length + ' đơn ra file ' + name;
@@ -1526,6 +1557,11 @@ $('btnPdf').addEventListener('click', () => {
   const cust = $('custClose').textContent.trim();
   const monthVal = $('fthang').value || ($('ffrom').value ? $('ffrom').value.slice(0, 7) : '');
   const titleText = monthVal ? `CHI TIẾT ĐƠN HÀNG THÁNG ${fmtMonth(monthVal)}` : 'CHI TIẾT ĐƠN HÀNG';
+  const filterParts = [];
+  if ($('fcust').value) filterParts.push('KH: ' + $('fcust').value);
+  if ($('ffrom').value || $('fto').value) filterParts.push(`Từ ${$('ffrom').value ? fmtDate($('ffrom').value) : '...'} đến ${$('fto').value ? fmtDate($('fto').value) : '...'}`);
+  if (($('searchInput').value || '').trim()) filterParts.push('Từ khóa: "' + $('searchInput').value.trim() + '"');
+  const filterMeta = filterParts.length ? ' · ' + filterParts.join(' · ') : '';
   const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(titleText) + '</title><style>' +
     '@page{size:A4 landscape;margin:10mm}' +
     'body{font-family:Arial,sans-serif;color:#000;background:#fff;font-size:11px}' +
@@ -1533,7 +1569,7 @@ $('btnPdf').addEventListener('click', () => {
     'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:3px 4px;font-size:10px;color:#000}' +
     'th{background:#eee}' +
     '</style></head><body><h2>📋 ' + esc(titleText) + '</h2><div class="meta">In ngày ' +
-    new Date().toLocaleDateString('vi-VN') + (cust ? ' — ' + esc(cust) : '') + '</div>' + tbl.outerHTML + '</body></html>';
+    new Date().toLocaleDateString('vi-VN') + filterMeta + (cust ? ' — ' + esc(cust) : '') + '</div>' + tbl.outerHTML + '</body></html>';
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
   document.body.appendChild(frame);
@@ -1555,7 +1591,7 @@ function renderNotice() {
   const ym = today().slice(0, 7);
   const end = ym + '-' + String(last).padStart(2, '0');
   const debtors = [...new Set(rows.map(r => r.kh))]
-    .map(kh => ({ kh, no: sum(rows.filter(r => r.kh === kh && r.ngay <= end), thanhTien) - sum(receipts.filter(x => x.kh === kh && x.ngay <= end), x => x.tong) }))
+    .map(kh => ({ kh, no: sum(rows.filter(r => r.kh === kh && r.ngay <= end), giaTriDon) - sum(receipts.filter(x => x.kh === kh && x.ngay <= end), x => x.tong) }))
     .filter(d => d.no > 0)
     .sort((a, b) => b.no - a.no);
   if (!debtors.length) { $('notice').innerHTML = ''; return; }
@@ -1650,12 +1686,12 @@ function render() {
   const cc = $('fcust').value;
   if (cc) {
     const endDate = $('fto').value || '9999-12-31';
-    const closingCc = Math.max(0, sum(rows.filter(r => r.kh === cc && r.ngay <= endDate), thanhTien) - sum(receipts.filter(x => x.kh === cc && x.ngay <= endDate), x => x.tong));
+    const closingCc = Math.max(0, sum(rows.filter(r => r.kh === cc && r.ngay <= endDate), giaTriDon) - sum(receipts.filter(x => x.kh === cc && x.ngay <= endDate), x => x.tong));
     $('custClose').innerHTML = `Nợ cuối kỳ của <b>${esc(cc)}</b> (đến ${$('fto').value ? fmtDate($('fto').value) : 'hiện tại'}): <b class="${closingCc > 0 ? 'neg' : 'pos'}">${money(closingCc)}</b>`;
   } else {
     const endAll = $('fto').value || '9999-12-31';
     const debtors = [...new Set(rows.map(r => r.kh))]
-      .map(kh => ({ kh, no: sum(rows.filter(r => r.kh === kh && r.ngay <= endAll), thanhTien) - sum(receipts.filter(x => x.kh === kh && x.ngay <= endAll), x => x.tong) }))
+      .map(kh => ({ kh, no: sum(rows.filter(r => r.kh === kh && r.ngay <= endAll), giaTriDon) - sum(receipts.filter(x => x.kh === kh && x.ngay <= endAll), x => x.tong) }))
       .filter(d => d.no > 0)
       .sort((a, b) => b.no - a.no);
     $('custClose').innerHTML = debtors.length
@@ -1754,8 +1790,8 @@ function renderDebt() {
   const data = custs.map(kh => {
     const R = rows.filter(r => r.kh === kh);
     const P = receipts.filter(r => r.kh === kh);
-    const opening = sum(R.filter(before), thanhTien) - sum(P.filter(before), x => x.tong);
-    const phat = sum(R.filter(inM), thanhTien);
+    const opening = sum(R.filter(before), giaTriDon) - sum(P.filter(before), x => x.tong);
+    const phat = sum(R.filter(inM), giaTriDon);
     const thu = sum(P.filter(inM), x => x.tong);
     return { kh, opening, phat, thu, closing: Math.max(0, opening + phat - thu) };
   }).filter(d => d.opening || d.phat || d.thu || d.closing).sort((a, b) => b.closing - a.closing);
