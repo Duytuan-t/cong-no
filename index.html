@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
 <title>Quản Lý Công Nợ Khách Hàng</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -438,6 +439,7 @@ let vtDraft = [];
 let vtEdit = -1;
 let noticeHidden = false;
 let inSync = false;
+let closingMonth = null;
 let dirtyFrom = null;
 let syncTimer = null;
 let selCusts = new Set();
@@ -723,10 +725,11 @@ async function doSync() {
       const remoteTomb = remote.deletedIds || {};
       deletedIds = { ...remoteTomb, ...deletedIds };
       try { localStorage.setItem(DEL_KEY, JSON.stringify(deletedIds)); } catch (e) {}
-      const filterDel = list => (list || []).filter(x => !deletedIds[x.id]);
+      const filterDel = (list, keepIds) => (list || []).filter(x => !deletedIds[x.id] || (keepIds && keepIds.has(x.id)));
+      const localRepIds = new Set(reports.map(x => x.id));
       rows = filterDel(mergeList(base && base.rows, rows, remote.rows, localWins));
       receipts = filterDel(mergeList(base && base.receipts, receipts, remote.receipts, localWins));
-      reports = filterDel(mergeList(base && base.reports, reports, remote.reports, localWins));
+      reports = filterDel(mergeList(base && base.reports, reports, remote.reports, localWins), localRepIds);
       rows.forEach(r => {
         if (!paid.has(r.id)) return;
         r.dathu = receipts.reduce((s, x) => s + (x.phanBo || []).reduce((t, p) => t + (p.rid === r.id ? p.so : 0), 0), 0);
@@ -1315,9 +1318,11 @@ function runSync() {
   if (!dirtyFrom) return;
   const m0 = dirtyFrom;
   dirtyFrom = null;
+  if (inSync || closingMonth) return;
   inSync = true;
   try {
     reports.map(x => x.thang).filter(t => t >= m0).sort().forEach(t => {
+      if (t === closingMonth) return;
       if (!rows.some(r => r.ngay.startsWith(t))) return;
       if (reopenMonth(t)) return;
       closeMonth(t);
@@ -1448,36 +1453,45 @@ function closeMonth(m) {
   const inM = rows.filter(r => r.ngay.startsWith(m));
   if (!inM.length) { msg.textContent = `Tháng ${fmtMonth(m)} chưa có đơn hàng nào.`; return; }
 
-  const report = {
-    id: 'report-' + m, kind: 'report', thang: m, soDong: inM.length,
-    tongBan: sum(inM, thanhTien), chiPhi: sum(inM, r => r.cpgc), loiNhuan: sum(inM, loiNhuan),
-    daThu: sum(inM, dathuOf), noChuyen: sum(inM, conNo), chotLuc: new Date().toISOString()
-  };
+  closingMonth = m;
+  clearTimeout(syncTimer);
+  dirtyFrom = null;
+  try {
+    const report = {
+      id: 'report-' + m, kind: 'report', thang: m, soDong: inM.length,
+      tongBan: sum(inM, thanhTien), chiPhi: sum(inM, r => r.cpgc), loiNhuan: sum(inM, loiNhuan),
+      daThu: sum(inM, dathuOf), noChuyen: sum(inM, conNo), chotLuc: new Date().toISOString()
+    };
 
-  const changed = [];
-  const byKh = {};
-  inM.forEach(r => {
-    if (r.carryFrom || r.noCu) return;
-    const c = Math.max(0, conNo(r) - chuyenOf(r));
-    if (c !== 0) {
-      r.chuyen = chuyenOf(r) + c;
-      byKh[r.kh] = (byKh[r.kh] || 0) + c;
-      changed.push(r);
-    }
-  });
-  const first = nextMonth(m) + '-01';
-  Object.entries(byKh).forEach(([kh, v]) => {
-    if (v === 0) return;
-    const carry = { id: newId(), ngay: first, kh, mh: 'Nợ cũ tháng ' + fmtMonth(m), dvt: '', sl: 0, dg: 0, cpgc: 0, ngaytt: '', dathu: 0, noCu: v, chuyen: 0, carryFrom: m };
-    rows.push(carry);
-    changed.push(carry);
-  });
-  reports.push(report);
+    const changed = [];
+    const byKh = {};
+    inM.forEach(r => {
+      if (r.carryFrom || r.noCu) return;
+      const c = Math.max(0, conNo(r) - chuyenOf(r));
+      if (c !== 0) {
+        r.chuyen = chuyenOf(r) + c;
+        byKh[r.kh] = (byKh[r.kh] || 0) + c;
+        changed.push(r);
+      }
+    });
+    const first = nextMonth(m) + '-01';
+    Object.entries(byKh).forEach(([kh, v]) => {
+      if (v === 0) return;
+      const carry = { id: newId(), ngay: first, kh, mh: 'Nợ cũ tháng ' + fmtMonth(m), dvt: '', sl: 0, dg: 0, cpgc: 0, ngaytt: '', dathu: 0, noCu: v, chuyen: 0, carryFrom: m };
+      rows.push(carry);
+      changed.push(carry);
+    });
+    clearDeleted(report.id);
+    reports.push(report);
 
-  render();
-  changed.forEach(r => persist(r));
-  persistReport(report);
-  msg.textContent = `Đã chốt tháng ${fmtMonth(m)}. Nợ còn lại ${money(report.noChuyen)} đã chuyển sang tháng ${fmtMonth(nextMonth(m))}.`;
+    render();
+    changed.forEach(r => { if (r.id) clearDeleted(r.id); });
+    saveAllLocal();
+    msg.textContent = `Đã chốt tháng ${fmtMonth(m)}. Nợ còn lại ${money(report.noChuyen)} đã chuyển sang tháng ${fmtMonth(nextMonth(m))}.`;
+  } finally {
+    closingMonth = null;
+    dirtyFrom = null;
+  }
 }
 
 $('btnClose').addEventListener('click', () => {
