@@ -162,8 +162,19 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
 }
 
 
-/* Cột Ngày gọn lại trong Chi tiết đơn hàng */
-#dtable th:first-child, #dtable td:first-child{width:1%;padding-left:6px;padding-right:4px}
+/* Tinh chỉnh bảng Chi tiết đơn hàng cho gọn, không cắt chữ, đồng nhất màu Tổng */
+#dtable{font-size:13px}
+#dtable th,#dtable td{padding:7px 6px}
+#dtable th:first-child,#dtable td:first-child{width:auto;min-width:66px;padding-left:8px;padding-right:6px;white-space:nowrap}
+#dtable th:nth-child(3),#dtable td:nth-child(3){max-width:240px;white-space:normal;word-break:break-word}
+#dtable th:nth-child(4),#dtable td:nth-child(4),
+#dtable th:nth-child(5),#dtable td:nth-child(5){text-align:center}
+#dtable th:last-child,#dtable td:last-child{white-space:nowrap;padding-left:6px;padding-right:6px}
+#dtable tfoot td:nth-child(2){color:#2563eb}
+#dtable tfoot td:nth-child(3){color:#d97706}
+#dtable tfoot td:nth-child(4){color:#16a34a}
+#dtable tfoot td:nth-child(5){color:#7c3aed}
+#dtable tfoot td:nth-child(6){color:#dc2626}
 </style>
 </head>
 <body>
