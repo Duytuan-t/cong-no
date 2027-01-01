@@ -154,11 +154,12 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
 #dtable th:first-child, #dtable td:first-child{white-space:nowrap}
 @media (max-width:640px){
   .stat .v{font-size:15px}
-  #dtable{table-layout:fixed;width:100%;white-space:normal}
+  #printOrders .wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  #dtable{table-layout:fixed;width:100%;min-width:460px;white-space:normal}
   #dtable th,#dtable td{padding:7px 4px;font-size:11.5px;overflow-wrap:anywhere;word-break:break-word}
-  #dtable th:nth-child(1),#dtable td:nth-child(1){width:64px;white-space:nowrap}
-  #dtable th:nth-child(2),#dtable td:nth-child(2){width:82px;white-space:normal}
-  #dtable th:nth-child(3),#dtable td:nth-child(3){width:auto;min-width:96px;max-width:none;white-space:normal}
+  #dtable th:nth-child(1),#dtable td:nth-child(1){width:62px;white-space:nowrap}
+  #dtable th:nth-child(2),#dtable td:nth-child(2){width:78px;white-space:normal}
+  #dtable th:nth-child(3),#dtable td:nth-child(3){width:auto;min-width:110px;max-width:none;white-space:normal}
   #dtable th:nth-child(4), #dtable td:nth-child(4),
   #dtable th:nth-child(5), #dtable td:nth-child(5),
   #dtable th:nth-child(6), #dtable td:nth-child(6),
@@ -167,8 +168,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
   #dtable th:nth-child(7),#dtable td:nth-child(7),
   #dtable th:nth-child(10),#dtable td:nth-child(10),
   #dtable th:nth-child(11),#dtable td:nth-child(11){width:72px;white-space:nowrap}
-  #dtable th:last-child,#dtable td:last-child{width:54px;white-space:nowrap}
-  .wrap{overflow-x:auto}
+  #dtable th:last-child,#dtable td:last-child{width:56px;white-space:nowrap}
 }
 
 
@@ -310,7 +310,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;op
   <section class="card" id="printOrders">
     <h2>📋 Chi tiết đơn hàng</h2>
     <div class="actions no-print" style="margin-top:0">
-      <input type="search" id="searchInput" class="search-input" placeholder="🔍 Tìm nhanh khách hàng, mặt hàng, ĐVT, ngày, tiền...">
+      <input type="search" id="searchInput" class="search-input" placeholder="🔍 Tìm nhanh KH, mặt hàng, tiền...">
       <select id="dcust"><option value="">Tất cả khách hàng</option></select>
       <span class="note">Tháng:</span><span class="mpick" data-for="fthang"></span>
       <button type="button" class="ghost small" id="btnAllMonth">Tất cả</button>
@@ -1802,18 +1802,21 @@ function render() {
     <td></td></tr>` : '';
 
   const cc = $('fcust').value;
+  const endAll = $('fto').value || '9999-12-31';
+  const listNo = sum(list, conNo);
   if (cc) {
-    const endDate = $('fto').value || '9999-12-31';
-    const closingCc = Math.max(0, tongNoKhachDen(cc, endDate));
-    $('custClose').innerHTML = `Nợ cuối kỳ của <b>${esc(cc)}</b> (đến ${$('fto').value ? fmtDate($('fto').value) : 'hiện tại'}): <b class="${closingCc > 0 ? 'neg' : 'pos'}">${money(closingCc)}</b>`;
+    const closingCc = Math.max(0, tongNoKhachDen(cc, endAll));
+    const noteDiff = closingCc !== listNo ? ` <span class="note">(đang lọc: ${money(listNo)})</span>` : '';
+    $('custClose').innerHTML = `Nợ cuối kỳ của <b>${esc(cc)}</b> (đến ${$('fto').value ? fmtDate($('fto').value) : 'hiện tại'}): <b class="${closingCc > 0 ? 'neg' : 'pos'}">${money(closingCc)}</b>${noteDiff}`;
   } else {
-    const endAll = $('fto').value || '9999-12-31';
     const debtors = [...new Set(rows.map(r => r.kh))]
       .map(kh => ({ kh, no: tongNoKhachDen(kh, endAll) }))
       .filter(d => d.no > 0)
       .sort((a, b) => b.no - a.no);
+    const totalDebtors = sum(debtors, d => d.no);
+    const noteDiff = list.length && totalDebtors !== listNo ? ` <span class="note">(tổng đang lọc: ${money(listNo)})</span>` : '';
     $('custClose').innerHTML = debtors.length
-      ? `Khách còn nợ ${$('fto').value ? 'đến ' + fmtDate($('fto').value) : 'hiện tại'} (${debtors.length} khách): ` + debtors.map(d => `${esc(d.kh)} <b class="neg">${money(d.no)}</b>`).join(' · ')
+      ? `Khách còn nợ ${$('fto').value ? 'đến ' + fmtDate($('fto').value) : 'hiện tại'} (${debtors.length} khách): ` + debtors.map(d => `${esc(d.kh)} <b class="neg">${money(d.no)}</b>`).join(' · ') + noteDiff
       : 'Không có khách nào còn nợ.';
   }
 
