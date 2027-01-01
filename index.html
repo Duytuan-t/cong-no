@@ -423,6 +423,9 @@ const noCuOf = r => r.noCu || 0;
 const chuyenOf = r => r.chuyen || 0;
 const giaTriDon = r => (r.carryFrom || r.noCu) ? 0 : thanhTien(r);
 const conNo = r => thanhTien(r) + noCuOf(r) - dathuOf(r);
+const noRong = r => (r.carryFrom || r.noCu) ? noCuOf(r) : thanhTien(r);
+const tongNoKhachDen = (kh, endDate) => sum(rows.filter(r => r.kh === kh && r.ngay <= endDate), noRong) - sum(receipts.filter(x => x.kh === kh && x.ngay <= endDate), x => x.tong);
+
 const sum = (arr, f) => arr.reduce((s, r) => s + f(r), 0);
 const strip = r => { const { id, ...d } = r; return d; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -935,7 +938,9 @@ function resetForm() {
   $('btnSave').textContent = 'Thêm đơn';
   $('btnCancel').hidden = true;
   $('msg').textContent = '';
-  
+  updPreview();
+}
+
 // ----- Modal xem nhanh các đơn còn nợ khi bấm ô CÒN NỢ -----
 function openDebtOrdersModal() {
   const filtered = getFilteredOrders().filter(r => conNo(r) > 0);
@@ -987,9 +992,6 @@ $('stats').addEventListener('keydown', e => {
     openDebtOrdersModal();
   }
 });
-
-updPreview();
-}
 
 function fillForm(r) {
   if (r.carryFrom || r.noCu) { $('msg').textContent = 'Dòng nợ chuyển tự động không thể sửa trực tiếp.'; return; }
@@ -1714,7 +1716,7 @@ function renderNotice() {
   const ym = today().slice(0, 7);
   const end = ym + '-' + String(last).padStart(2, '0');
   const debtors = [...new Set(rows.map(r => r.kh))]
-    .map(kh => ({ kh, no: sum(rows.filter(r => r.kh === kh && r.ngay <= end), thanhTien) - sum(receipts.filter(x => x.kh === kh && x.ngay <= end), x => x.tong) }))
+    .map(kh => ({ kh, no: tongNoKhachDen(kh, end) }))
     .filter(d => d.no > 0)
     .sort((a, b) => b.no - a.no);
   if (!debtors.length) { $('notice').innerHTML = ''; return; }
@@ -1811,12 +1813,12 @@ function render() {
   const cc = $('fcust').value;
   if (cc) {
     const endDate = $('fto').value || '9999-12-31';
-    const closingCc = Math.max(0, sum(rows.filter(r => r.kh === cc && r.ngay <= endDate), thanhTien) - sum(receipts.filter(x => x.kh === cc && x.ngay <= endDate), x => x.tong));
+    const closingCc = Math.max(0, tongNoKhachDen(cc, endDate));
     $('custClose').innerHTML = `Nợ cuối kỳ của <b>${esc(cc)}</b> (đến ${$('fto').value ? fmtDate($('fto').value) : 'hiện tại'}): <b class="${closingCc > 0 ? 'neg' : 'pos'}">${money(closingCc)}</b>`;
   } else {
     const endAll = $('fto').value || '9999-12-31';
     const debtors = [...new Set(rows.map(r => r.kh))]
-      .map(kh => ({ kh, no: sum(rows.filter(r => r.kh === kh && r.ngay <= endAll), thanhTien) - sum(receipts.filter(x => x.kh === kh && x.ngay <= endAll), x => x.tong) }))
+      .map(kh => ({ kh, no: tongNoKhachDen(kh, endAll) }))
       .filter(d => d.no > 0)
       .sort((a, b) => b.no - a.no);
     $('custClose').innerHTML = debtors.length
