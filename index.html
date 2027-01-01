@@ -434,7 +434,26 @@ const chuyenOf = r => r.chuyen || 0;
 const giaTriDon = r => (r.carryFrom || r.noCu) ? 0 : thanhTien(r);
 const conNo = r => thanhTien(r) + noCuOf(r) - dathuOf(r);
 const noRong = r => (r.carryFrom || r.noCu) ? noCuOf(r) : thanhTien(r);
-const tongNoKhachDen = (kh, endDate) => sum(rows.filter(r => r.kh === kh && r.ngay <= endDate), noRong) - sum(receipts.filter(x => x.kh === kh && x.ngay <= endDate), x => x.tong);
+const tongNoKhachDen = (kh, endDate) => {
+  const seenCarry = new Set();
+  const carryMonths = new Set(
+    rows
+      .filter(r => r.kh === kh && r.carryFrom && r.ngay <= endDate)
+      .map(r => r.carryFrom)
+  );
+  const validRows = rows.filter(r => {
+    if (r.kh !== kh || r.ngay > endDate) return false;
+    if (r.carryFrom || r.noCu) {
+      const key = `${r.kh}|${r.carryFrom || ''}|${r.ngay}|${noCuOf(r)}`;
+      if (seenCarry.has(key)) return false;
+      seenCarry.add(key);
+      return true;
+    }
+    if (chuyenOf(r) > 0 && carryMonths.has(r.ngay.slice(0, 7))) return false;
+    return true;
+  });
+  return sum(validRows, noRong) - sum(receipts.filter(x => x.kh === kh && x.ngay <= endDate), x => x.tong);
+};
 
 const sum = (arr, f) => arr.reduce((s, r) => s + f(r), 0);
 const strip = r => { const { id, ...d } = r; return d; };
@@ -1081,8 +1100,18 @@ $('tbody').addEventListener('click', e => {
 
 // ----- Thu tiền (hỗ trợ cả Tự động & Chọn từng đơn) -----
 function unpaidOf(kh) {
-  return rows.filter(r => r.kh === kh && availOf(r) > 0)
-    .sort((a, b) => a.ngay.localeCompare(b.ngay) || a.id.localeCompare(b.id));
+  const carryMonths = new Set(
+    rows
+      .filter(r => r.kh === kh && r.carryFrom)
+      .map(r => r.carryFrom)
+  );
+  return rows.filter(r => {
+    if (r.kh !== kh || availOf(r) <= 0) return false;
+    if (!r.carryFrom && !r.noCu && chuyenOf(r) > 0 && carryMonths.has(r.ngay.slice(0, 7))) {
+      return false;
+    }
+    return true;
+  }).sort((a, b) => a.ngay.localeCompare(b.ngay) || a.id.localeCompare(b.id));
 }
 
 function autoAlloc(khList, amount) {
@@ -1166,7 +1195,9 @@ function renderThu() {
 function thuItemCell(r) {
   if (r.carryFrom) {
     const og = rows.filter(x => !x.noCu && x.kh === r.kh && x.ngay.startsWith(r.carryFrom) && chuyenOf(x) > 0);
-    if (og.length) return og.map(o => esc(o.mh)).join('<br>');
+    const label = 'Nợ cũ ' + fmtMonth(r.carryFrom);
+    if (og.length) return `${esc(label)} <span class="note">(${og.map(o => esc(o.mh)).join(', ')})</span>`;
+    return esc(label);
   }
   return esc(r.mh);
 }
